@@ -130,6 +130,9 @@ Ghostscript's colour management and not the host's.  A page that is already
 in CMYK is separated exactly: a page that is set with `0 0 0 0.5 setcmykcolor`
 gives 0.438 in the black plane and nothing in the other three.
 
+The bands are wide enough for two versions: the continuous integration runs
+Ubuntu's Ghostscript 10.06.0, and the tests hold there as well.
+
 ### The page size
 
 A page is printed at its own size.  It is neither scaled nor placed on
