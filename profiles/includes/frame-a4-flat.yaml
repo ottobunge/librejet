@@ -13,6 +13,12 @@ frame:
   standard: extrusion-2020
   outer_mm: [520, 440, 250]           # X, Y, Z over the feet
   mass_kg: 8
+  gantry:
+    nozzle_line_y_mm: 220             # the nozzle line's Y in the machine: the middle of the frame's front and rear faces
+    beam_length_mm: 474               # one 2020 extrusion along X: the frame's X less the two end members' inner faces and 3 mm at each end for the mounts screwed to its end faces
+    beam_top_mm: 227                  # the beam hangs under the two top cross members, on a 3 mm printed plate at each end
+    corner_bracket_mm: 3              # the printed corner brackets' stock thickness
+    confidence: assumption
   confidence: assumption
 
 paper_path:

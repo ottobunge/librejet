@@ -40,6 +40,7 @@
   {"command": "parameters.add", "params": {"name": "DROP", "expression": "${kinematics.axes.x.gantry.mount_drop_mm} mm + ${kinematics.axes.x.gantry.mount_plate_mm} mm", "comment": "the motor's face under the beam's bottom face"}},
   {"command": "parameters.add", "params": {"name": "XC", "expression": "-NL", "comment": "the carriage's origin at mid-travel"}},
   {"command": "parameters.add", "params": {"name": "ZC", "expression": "FLANGE_Z + FLANGE + H"}},
+  {"command": "parameters.add", "params": {"name": "BLK", "expression": "${carriage.block_spacing_mm} mm", "comment": "the two blocks, centre to centre, where the flange's holes are"}},
   {"command": "parameters.add", "params": {"name": "RAIL_C", "expression": "XC + L / 2", "comment": "the rail's middle, over the block train at mid-travel"}},
   {"command": "parameters.add", "params": {"name": "XB", "expression": "XC + TRAVEL / 2 + L + MARGIN", "comment": "where the carriage flange's end face stops at the left-hand end of the travel"}},
   {"command": "parameters.add", "params": {"name": "ES_X", "expression": "XB - 2.17 mm", "comment": "the switch's face with the button on it: 2.9 behind the flange's stop less 7 mm across the flange's thickness times the tangent of the lever's angle at its operating position (1.5 in 14.5), which is 0.73"}},
@@ -51,6 +52,9 @@
   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/extrusion-2020.design.json", "name": "beam", "parameters": {"LENGTH": "BEAM"}, "translate": ["-BEAM / 2", "0 mm", "OS / 2"]}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/mgn12-rail.design.json", "name": "rail", "axis": [1, 0, 0], "angle": "180 deg", "origin": [0, 0, 0], "translate": ["RAIL_C", "0 mm", "0 mm"]}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/assemblies/carriage.design.json", "name": "carriage", "translate": ["XC", "-RY", "-ZC"]}},
+  {"repeat": {"count": 2, "var": "b", "commands": [
+   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/mgn12-carriage.design.json", "name": "block_${b}", "axis": [1, 0, 0], "angle": "180 deg", "origin": [0, 0, 0], "translate": ["XC + L / 2 + (${b} - 0.5) * BLK", "0 mm", "0 mm"]}}
+  ]}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/parts/structure/scan-motor-mount.design.json", "name": "motor_mount", "translate": ["-BEAM / 2", "0 mm", "0 mm"]}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/nema17.design.json", "name": "motor", "translate": ["-BEAM / 2 + XM", "YP", "-DROP"]}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/gt2-pulley.design.json", "name": "motor_pulley", "translate": ["-BEAM / 2 + XM", "YP", "-BZ"]}},
