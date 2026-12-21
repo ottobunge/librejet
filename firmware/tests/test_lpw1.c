@@ -1,0 +1,751 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * The unit tests of the LPW-1 library: the framing, the payload layouts and
+ * the streaming parser.  The golden vectors have their own program,
+ * test_vectors.c.
+ */
+#include "lpw1.h"
+
+#include "check.h"
+
+#include <string.h>
+
+static uint32_t read_u32(const uint8_t *p)
+{
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint16_t read_u16(const uint8_t *p)
+{
+  return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+
+/* ---- the checksum --------------------------------------------------------- */
+
+static void test_crc(void)
+{
+  const uint8_t check[] = "123456789";
+  CHECK_INT(lp_crc32(check, 9), 0xCBF43926u);
+  CHECK_INT(lp_crc32((const uint8_t *)"", 0), 0u);
+}
+
+/* ---- framing -------------------------------------------------------------- */
+
+static void test_frame_layout(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  const uint8_t payload[4] = { 0x2a, 0x00, 0x00, 0x00 };
+  const uint8_t header[12] = {
+    'L', 'P', 'W', '1', 0x01, LP_T_JOB_START, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00
+  };
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, payload, 4, raw, sizeof raw, &len), LP_OK);
+  CHECK_INT(len, 20);
+  CHECK_MEM(raw, header, 12);
+  CHECK_MEM(raw + 12, payload, 4);
+  /* the checksum covers the header and the payload */
+  CHECK_INT(read_u32(raw + 16), lp_crc32(raw, 16));
+}
+
+static void test_flags_are_little_endian(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  lp_frame_t frame;
+  size_t used = 0;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_DEBUG, 0x0102, (const uint8_t *)"x", 1, raw, sizeof raw, &len), LP_OK);
+  CHECK_INT(raw[6], 0x02);
+  CHECK_INT(raw[7], 0x01);
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_ANY, &frame, &used), LP_OK);
+  CHECK_INT(frame.type, LP_T_DEBUG);
+  CHECK_INT(frame.flags, 0x0102);
+  CHECK_INT(frame.length, 1);
+  CHECK_INT(used, len);
+}
+
+static void test_round_trip_every_type(void)
+{
+  static const uint8_t types[] = {
+    LP_T_HELLO, LP_T_PAGE, LP_T_SWATH, LP_T_JOB_START, LP_T_JOB_END, LP_T_COMMIT,
+    LP_T_CANCEL, LP_T_STATE, LP_T_PROGRESS, LP_T_ERROR, LP_T_DATA_ACK, LP_T_DEBUG
+  };
+  const uint8_t payload[3] = { 0x00, 0x01, 0xff };
+  size_t i;
+
+  for (i = 0; i < sizeof types / sizeof types[0]; i++) {
+    uint8_t raw[64];
+    size_t len = 0;
+    size_t used = 0;
+    lp_frame_t frame;
+
+    CHECK_STATUS(lp_frame_encode(types[i], 0, payload, 3, raw, sizeof raw, &len), LP_OK);
+    CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_ANY, &frame, &used), LP_OK);
+    CHECK_INT(frame.type, types[i]);
+    CHECK_INT(frame.length, 3);
+    CHECK_MEM(frame.payload, payload, 3);
+    CHECK_INT(used, len);
+    CHECK(lp_type_name(types[i]) != NULL);
+  }
+}
+
+static void test_crc_mismatch_is_reported(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  size_t used = 0;
+  lp_frame_t frame;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_COMMIT, 0, (const uint8_t *)"\x01\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  raw[13] ^= 0x40;
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_ANY, &frame, &used), LP_ERR_CRC);
+}
+
+static void test_bad_magic_and_version(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  size_t used = 0;
+  lp_frame_t frame;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_COMMIT, 0, (const uint8_t *)"\x00\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  raw[0] = 0x58;
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_ANY, &frame, &used), LP_ERR_MAGIC);
+  raw[0] = 'L';
+  raw[4] = 2;
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_ANY, &frame, &used), LP_ERR_VERSION);
+}
+
+static void test_truncated_frame_is_flagged(void)
+{
+  static const uint8_t zeros[20] = { 0 };
+  uint8_t raw[64];
+  size_t len = 0;
+  size_t cut;
+  size_t used = 0;
+  lp_frame_t frame;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_PAGE, 0, zeros, sizeof zeros, raw, sizeof raw, &len), LP_OK);
+  for (cut = 1; cut < len; cut++) {
+    CHECK_STATUS(lp_frame_decode(raw, len - cut, LP_DIR_ANY, &frame, &used), LP_ERR_TRUNCATED);
+  }
+}
+
+static void test_empty_payload_frame_is_legal(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  size_t used = 0;
+  lp_frame_t frame;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_HELLO, 0, NULL, 0, raw, sizeof raw, &len), LP_OK);
+  CHECK_INT(len, 16);
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_ANY, &frame, &used), LP_OK);
+  CHECK_INT(frame.length, 0);
+  CHECK(frame.payload == NULL);
+}
+
+static void test_payload_limit_is_enforced(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_SWATH, 0, NULL, LP_MAX_PAYLOAD + 1u, raw, sizeof raw, &len),
+               LP_ERR_OVERSIZE);
+  /* a header that announces a payload larger than the limit */
+  CHECK_STATUS(lp_header_encode(LP_T_SWATH, 0, LP_MAX_PAYLOAD + 1u, raw), LP_OK);
+  {
+    size_t used = 0;
+    lp_frame_t frame;
+    CHECK_STATUS(lp_frame_decode(raw, 12, LP_DIR_ANY, &frame, &used), LP_ERR_OVERSIZE);
+  }
+}
+
+static void test_known_types_and_directions(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  size_t used = 0;
+  lp_frame_t frame;
+
+  CHECK(lp_type_is_known(LP_T_HELLO));
+  CHECK(!lp_type_is_known(0xEE));
+  CHECK(lp_type_allowed(LP_T_JOB_START, LP_DIR_HOST_TO_PRINTER));
+  CHECK(!lp_type_allowed(LP_T_JOB_START, LP_DIR_PRINTER_TO_HOST));
+  CHECK(lp_type_allowed(LP_T_STATE, LP_DIR_PRINTER_TO_HOST));
+  CHECK(!lp_type_allowed(LP_T_STATE, LP_DIR_HOST_TO_PRINTER));
+  CHECK(lp_type_allowed(LP_T_DEBUG, LP_DIR_HOST_TO_PRINTER));
+  CHECK(lp_type_allowed(LP_T_DEBUG, LP_DIR_PRINTER_TO_HOST));
+  CHECK(lp_type_allowed(LP_T_HELLO, LP_DIR_ANY));
+  CHECK(!lp_type_allowed(0xEE, LP_DIR_ANY));
+
+  /* a frame in the wrong direction is refused */
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_HOST_TO_PRINTER, &frame, &used), LP_OK);
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_PRINTER_TO_HOST, &frame, &used), LP_ERR_DIRECTION);
+
+  /* an unknown type is refused */
+  CHECK_STATUS(lp_frame_encode(0xEE, 0, NULL, 0, raw, sizeof raw, &len), LP_OK);
+  CHECK_STATUS(lp_frame_decode(raw, len, LP_DIR_ANY, &frame, &used), LP_ERR_TYPE);
+}
+
+/* ---- the payloads ---------------------------------------------------------- */
+
+static void test_page_layout(void)
+{
+  lp_page_t page;
+  lp_page_t back;
+  uint8_t body[LP_PAGE_PAYLOAD_SIZE];
+
+  memset(&page, 0, sizeof page);
+  page.job_id = 7;
+  page.page_no = 2;
+  page.side = LP_SIDE_BACK;
+  page.tray = 1;
+  page.plane_set = LP_PLANE_SET_CMYK;
+  page.width_px = 4961;
+  page.height_px = 7016;
+  page.plane_count = 4;
+
+  CHECK_STATUS(lp_page_encode(&page, body), LP_OK);
+  CHECK_INT(read_u32(body + 0), 7);
+  CHECK_INT(read_u32(body + 4), 2);
+  CHECK_INT(body[8], LP_SIDE_BACK);
+  CHECK_INT(body[9], 1);
+  CHECK_INT(body[10], LP_PLANE_SET_CMYK);
+  CHECK_INT(body[11], 0);
+  CHECK_INT(read_u16(body + 12), 4961);
+  CHECK_INT(read_u16(body + 14), 7016);
+  CHECK_INT(read_u16(body + 16), 4);
+  CHECK_INT(read_u16(body + 18), 0);
+
+  CHECK_STATUS(lp_page_decode(body, sizeof body, &back), LP_OK);
+  CHECK_INT(back.job_id, 7);
+  CHECK_INT(back.page_no, 2);
+  CHECK_INT(back.side, LP_SIDE_BACK);
+  CHECK_INT(back.tray, 1);
+  CHECK_INT(back.plane_set, LP_PLANE_SET_CMYK);
+  CHECK_INT(back.width_px, 4961);
+  CHECK_INT(back.height_px, 7016);
+  CHECK_INT(back.plane_count, 4);
+  CHECK_INT(back.reserved, 0);
+  CHECK_INT(back.reserved2, 0);
+}
+
+static void test_swath_layout(void)
+{
+  lp_swath_t swath;
+  lp_swath_t back;
+  uint8_t body[64];
+  uint8_t data[32];
+  size_t len = 0;
+  size_t i;
+
+  for (i = 0; i < sizeof data; i++) {
+    data[i] = (uint8_t)i;
+  }
+  memset(&swath, 0, sizeof swath);
+  swath.job_id = 1;
+  swath.page_no = 1;
+  swath.row = 100;
+  swath.rows = 4;
+  swath.width_px = 64;
+  swath.plane_count = 1;
+  swath.row_bytes = 8;
+  swath.data = data;
+  swath.data_len = sizeof data;
+
+  CHECK_STATUS(lp_swath_encode(&swath, body, sizeof body, &len), LP_OK);
+  CHECK_INT(len, LP_SWATH_HEADER_SIZE + sizeof data);
+  CHECK_INT(read_u32(body + 0), 1);
+  CHECK_INT(read_u32(body + 4), 1);
+  CHECK_INT(read_u32(body + 8), 100);
+  CHECK_INT(read_u16(body + 12), 4);
+  CHECK_INT(read_u16(body + 14), 64);
+  CHECK_INT(read_u16(body + 16), 1);
+  CHECK_INT(read_u16(body + 18), 8);
+  CHECK_MEM(body + LP_SWATH_HEADER_SIZE, data, sizeof data);
+
+  CHECK_STATUS(lp_swath_decode(body, len, &back), LP_OK);
+  CHECK_INT(back.row, 100);
+  CHECK_INT(back.rows, 4);
+  CHECK_INT(back.row_bytes, 8);
+  CHECK_INT(back.data_len, sizeof data);
+  CHECK_MEM(back.data, data, sizeof data);
+
+  /* a raster that does not match the header is refused */
+  CHECK_STATUS(lp_swath_decode(body, len - 1, &back), LP_ERR_PAYLOAD);
+
+  /* row_bytes follows from width_px when it is not given */
+  swath.row_bytes = 0;
+  swath.width_px = 9;
+  swath.rows = 1;
+  swath.plane_count = 1;
+  swath.data_len = 2;
+  CHECK_STATUS(lp_swath_encode(&swath, body, sizeof body, &len), LP_OK);
+  CHECK_INT(read_u16(body + 18), 2);
+}
+
+static void test_job_frames(void)
+{
+  static const uint8_t types[] = {
+    LP_T_JOB_START, LP_T_JOB_END, LP_T_COMMIT, LP_T_CANCEL, LP_T_DATA_ACK
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof types / sizeof types[0]; i++) {
+    lp_job_t job;
+    lp_job_t back;
+    uint8_t body[LP_JOB_PAYLOAD_SIZE];
+
+    job.job_id = 0xDEADBEEFu;
+    CHECK_STATUS(lp_job_encode(&job, body), LP_OK);
+    CHECK_INT(read_u32(body), 0xDEADBEEFu);
+    CHECK_STATUS(lp_job_decode(body, sizeof body, &back), LP_OK);
+    CHECK_INT(back.job_id, 0xDEADBEEFu);
+  }
+}
+
+static void test_state_layout(void)
+{
+  lp_state_t state;
+  lp_state_t back;
+  uint8_t body[LP_STATE_PAYLOAD_SIZE];
+
+  memset(&state, 0, sizeof state);
+  state.state = LP_S_PRINTING;
+  state.tray = 1;
+  state.duplex = 1;
+  state.committed = 1;
+  state.job_id = 9;
+  state.pages_completed = 2;
+  state.error_code = 0;
+
+  CHECK_STATUS(lp_state_encode(&state, body), LP_OK);
+  CHECK_INT(body[0], LP_S_PRINTING);
+  CHECK_INT(body[1], 1);
+  CHECK_INT(body[3], 1);
+  CHECK_INT(body[6], 1);
+  CHECK_INT(read_u32(body + 8), 9);
+  CHECK_INT(read_u32(body + 12), 2);
+  CHECK_INT(read_u32(body + 16), 0);
+
+  CHECK_STATUS(lp_state_decode(body, sizeof body, &back), LP_OK);
+  CHECK_INT(back.state, LP_S_PRINTING);
+  CHECK_INT(back.tray, 1);
+  CHECK_INT(back.duplex, 1);
+  CHECK_INT(back.committed, 1);
+  CHECK_INT(back.job_id, 9);
+  CHECK_INT(back.pages_completed, 2);
+  CHECK_INT(back.media, 0);
+}
+
+static void test_progress_layout(void)
+{
+  lp_progress_t progress;
+  lp_progress_t back;
+  uint8_t body[LP_PROGRESS_PAYLOAD_SIZE];
+
+  progress.job_id = 5;
+  progress.page_no = 1;
+  progress.side = 0;
+  progress.rows_done = 150;
+  progress.rows_total = 7016;
+
+  CHECK_STATUS(lp_progress_encode(&progress, body), LP_OK);
+  CHECK_STATUS(lp_progress_decode(body, sizeof body, &back), LP_OK);
+  CHECK_INT(back.job_id, 5);
+  CHECK_INT(back.rows_done, 150);
+  CHECK_INT(back.rows_total, 7016);
+}
+
+static void test_error_layout(void)
+{
+  /* the message of the golden vectors, in UTF-8; the string is split so that
+     no hex escape runs into a hex digit */
+  static const uint8_t message[] = "papier bloqu\xC3\xA9 \xC3\xA0 l'entr\xC3\xA9" "e";
+  lp_error_t error;
+  lp_error_t back;
+  uint8_t body[128];
+  size_t len = 0;
+
+  error.job_id = 3;
+  error.code = LP_E_JAM;
+  error.message = message;
+  error.message_len = (uint32_t)(sizeof message - 1u);
+
+  CHECK_STATUS(lp_error_encode(&error, body, sizeof body, &len), LP_OK);
+  CHECK_INT(len, LP_ERROR_HEADER_SIZE + sizeof message - 1u);
+  CHECK_INT(read_u32(body + 0), 3);
+  CHECK_INT(read_u16(body + 4), LP_E_JAM);
+  CHECK_INT(read_u16(body + 6), sizeof message - 1u);
+
+  CHECK_STATUS(lp_error_decode(body, len, &back), LP_OK);
+  CHECK_INT(back.job_id, 3);
+  CHECK_INT(back.code, LP_E_JAM);
+  CHECK_INT(back.message_len, sizeof message - 1u);
+  CHECK_MEM(back.message, message, sizeof message - 1u);
+
+  /* a message that does not match its length is refused */
+  CHECK_STATUS(lp_error_decode(body, len - 1, &back), LP_ERR_PAYLOAD);
+}
+
+static void test_debug_layout(void)
+{
+  static const uint8_t text[] = "hello";
+  lp_debug_t debug;
+  lp_debug_t back;
+  uint8_t body[64];
+  size_t len = 0;
+
+  debug.channel = 3;
+  debug.text = text;
+  debug.text_len = (uint32_t)(sizeof text - 1u);
+
+  CHECK_STATUS(lp_debug_encode(&debug, body, sizeof body, &len), LP_OK);
+  CHECK_INT(len, LP_DEBUG_HEADER_SIZE + sizeof text - 1u);
+  CHECK_INT(body[0], 3);
+  CHECK_STATUS(lp_debug_decode(body, len, &back), LP_OK);
+  CHECK_INT(back.channel, 3);
+  CHECK_INT(back.text_len, sizeof text - 1u);
+  CHECK_MEM(back.text, text, sizeof text - 1u);
+}
+
+static void test_hello_layout(void)
+{
+  static const uint8_t document[] = "{\"protocol\":1,\"model\":\"test\"}";
+  lp_hello_t hello;
+  lp_hello_t back;
+  uint8_t body[128];
+  size_t len = 0;
+
+  hello.json = document;
+  hello.json_len = (uint32_t)(sizeof document - 1u);
+
+  CHECK_STATUS(lp_hello_encode(&hello, body, sizeof body, &len), LP_OK);
+  CHECK_INT(len, LP_HELLO_HEADER_SIZE + sizeof document - 1u);
+  CHECK_INT(read_u32(body), sizeof document - 1u);
+  CHECK_STATUS(lp_hello_decode(body, len, &back), LP_OK);
+  CHECK_INT(back.json_len, sizeof document - 1u);
+  CHECK_MEM(back.json, document, sizeof document - 1u);
+
+  /* a document that does not match its length is refused */
+  CHECK_STATUS(lp_hello_decode(body, len - 1, &back), LP_ERR_PAYLOAD);
+}
+
+static void test_wrong_payload_size_is_rejected(void)
+{
+  uint8_t body[32];
+  lp_state_t state;
+  lp_page_t page;
+  lp_swath_t swath;
+
+  memset(body, 0, sizeof body);
+  CHECK_STATUS(lp_state_decode(body, 19, &state), LP_ERR_PAYLOAD);
+  CHECK_STATUS(lp_page_decode(body, 21, &page), LP_ERR_PAYLOAD);
+  CHECK_STATUS(lp_swath_decode(body, 19, &swath), LP_ERR_PAYLOAD);
+}
+
+static void test_body_fields(void)
+{
+  lp_page_t page;
+  uint8_t body[LP_PAGE_PAYLOAD_SIZE];
+  lp_field_t fields[16];
+  int count;
+
+  memset(&page, 0, sizeof page);
+  page.job_id = 7;
+  page.page_no = 1;
+  page.width_px = 4961;
+  page.height_px = 7016;
+  page.plane_count = 1;
+  CHECK_STATUS(lp_page_encode(&page, body), LP_OK);
+
+  count = lp_body_fields(LP_T_PAGE, body, sizeof body, fields, 16);
+  CHECK_INT(count, 10);
+  if (count == 10) {
+    CHECK_STR(fields[0].name, "job_id");
+    CHECK_INT(fields[0].value, 7);
+    CHECK_STR(fields[1].name, "page_no");
+    CHECK_INT(fields[1].value, 1);
+    CHECK_STR(fields[6].name, "width_px");
+    CHECK_INT(fields[6].value, 4961);
+    CHECK_STR(fields[8].name, "plane_count");
+    CHECK_INT(fields[8].value, 1);
+  }
+}
+
+/* ---- the raster helpers ---------------------------------------------------- */
+
+static void test_pack_row(void)
+{
+  uint8_t bits[10] = { 1, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+  uint8_t packed[4];
+  uint8_t back[10];
+  size_t len = 0;
+
+  CHECK_STATUS(lp_pack_row(bits, 10, packed, sizeof packed, &len), LP_OK);
+  CHECK_INT(len, 2);
+  CHECK_INT(packed[0], 0x80);
+  CHECK_INT(packed[1], 0x40);
+
+  CHECK_STATUS(lp_unpack_row(packed, 10, back, sizeof back), LP_OK);
+  CHECK_MEM(back, bits, sizeof bits);
+}
+
+static void test_row_bytes(void)
+{
+  CHECK_INT(lp_row_bytes(8), 1);
+  CHECK_INT(lp_row_bytes(9), 2);
+  CHECK_INT(lp_row_bytes(4961), 621);
+  CHECK_INT(lp_row_bytes(4800), 600);
+  CHECK_INT(lp_swath_data_bytes(50, 4, 4961), 50 * 4 * 621);
+}
+
+/* ---- the streaming parser ---------------------------------------------------- */
+
+typedef struct {
+  uint8_t    types[32];
+  size_t     count;
+  lp_status_t errors[32];
+  size_t     error_count;
+} collector_t;
+
+static void collect_frame(void *user, const lp_frame_t *frame)
+{
+  collector_t *c = (collector_t *)user;
+  if (c->count < sizeof c->types / sizeof c->types[0]) {
+    c->types[c->count] = frame->type;
+  }
+  c->count++;
+}
+
+static void collect_error(void *user, lp_status_t status, uint64_t offset)
+{
+  collector_t *c = (collector_t *)user;
+  (void)offset;
+  if (c->error_count < sizeof c->errors / sizeof c->errors[0]) {
+    c->errors[c->error_count] = status;
+  }
+  c->error_count++;
+}
+
+static void test_stream_splits_and_resyncs(void)
+{
+  uint8_t a[64];
+  uint8_t b[64];
+  size_t len_a = 0;
+  size_t len_b = 0;
+  uint8_t stream_buf[256];
+  uint8_t garbage[5] = { 0x00, 0x11, 'L', 'P', 'W' };
+  uint8_t whole[256];
+  size_t whole_len = 0;
+  collector_t seen;
+  lp_stream_t parser;
+  size_t i;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               a, sizeof a, &len_a), LP_OK);
+  CHECK_STATUS(lp_frame_encode(LP_T_DATA_ACK, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               b, sizeof b, &len_b), LP_OK);
+  memcpy(whole, garbage, sizeof garbage);
+  memcpy(whole + sizeof garbage, a, len_a);
+  memcpy(whole + sizeof garbage + len_a, b, len_b);
+  whole_len = sizeof garbage + len_a + len_b;
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+
+  for (i = 0; i < whole_len; i += 3u) {
+    size_t chunk = (whole_len - i < 3u) ? whole_len - i : 3u;
+    CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk), LP_OK);
+  }
+  CHECK_INT(seen.count, 2);
+  if (seen.count == 2) {
+    CHECK_INT(seen.types[0], LP_T_JOB_START);
+    CHECK_INT(seen.types[1], LP_T_DATA_ACK);
+  }
+  CHECK(seen.error_count > 0);
+  CHECK_INT(seen.errors[0], LP_ERR_MAGIC);
+  CHECK_INT(lp_stream_buffered(&parser), 0);
+}
+
+static void test_stream_waits_for_a_complete_frame(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  uint8_t stream_buf[256];
+  collector_t seen;
+  lp_stream_t parser;
+  size_t i;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+
+  for (i = 0; i + 1u < len; i++) {
+    CHECK_STATUS(lp_stream_feed(&parser, raw + i, 1), LP_OK);
+    CHECK_INT(seen.count, 0); /* a partial frame waits for more */
+  }
+  CHECK_STATUS(lp_stream_feed(&parser, raw + len - 1u, 1), LP_OK);
+  CHECK_INT(seen.count, 1);
+  CHECK_INT(seen.types[0], LP_T_JOB_START);
+  CHECK_INT(lp_stream_buffered(&parser), 0);
+}
+
+static void test_stream_skips_a_damaged_frame(void)
+{
+  uint8_t a[64];
+  uint8_t b[64];
+  size_t len_a = 0;
+  size_t len_b = 0;
+  uint8_t stream_buf[256];
+  uint8_t whole[256];
+  collector_t seen;
+  lp_stream_t parser;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               a, sizeof a, &len_a), LP_OK);
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_END, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               b, sizeof b, &len_b), LP_OK);
+  a[14] ^= 0x01; /* damage the payload after the checksum was computed */
+  memcpy(whole, a, len_a);
+  memcpy(whole + len_a, b, len_b);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, whole, len_a + len_b), LP_OK);
+
+  CHECK_INT(seen.count, 1);
+  if (seen.count == 1) {
+    CHECK_INT(seen.types[0], LP_T_JOB_END);
+  }
+  CHECK(seen.error_count > 0);
+  CHECK_INT(seen.errors[0], LP_ERR_CRC);
+}
+
+static void test_stream_reports_oversize_and_bad_magic(void)
+{
+  uint8_t raw[64];
+  uint8_t stream_buf[256];
+  collector_t seen;
+  lp_stream_t parser;
+
+  /* a header that announces more than the limit allows */
+  CHECK_STATUS(lp_header_encode(LP_T_SWATH, 0, LP_MAX_PAYLOAD + 1u, raw), LP_OK);
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, raw, LP_HEADER_SIZE), LP_OK);
+  CHECK_INT(seen.count, 0);
+  CHECK_INT(seen.error_count, 1);
+  if (seen.error_count == 1) {
+    CHECK_INT(seen.errors[0], LP_ERR_OVERSIZE);
+  }
+
+  /* bytes that are not a frame at all */
+  memset(raw, 0x5a, sizeof raw);
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, raw, 32), LP_OK);
+  CHECK_INT(seen.count, 0);
+  CHECK(seen.error_count > 0);
+  CHECK_INT(seen.errors[0], LP_ERR_MAGIC);
+}
+
+static void test_stream_refuses_the_wrong_direction(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  uint8_t stream_buf[256];
+  collector_t seen;
+  lp_stream_t parser;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_PRINTER_TO_HOST);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len), LP_OK);
+  CHECK_INT(seen.count, 0);
+  CHECK_INT(seen.error_count, 1);
+  if (seen.error_count == 1) {
+    CHECK_INT(seen.errors[0], LP_ERR_DIRECTION);
+  }
+}
+
+static void test_stream_says_when_the_buffer_is_too_small(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  uint8_t stream_buf[8];
+  collector_t seen;
+  lp_stream_t parser;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len), LP_ERR_BUFFER);
+  CHECK_INT(seen.count, 0);
+  CHECK(seen.error_count > 0);
+  CHECK_INT(seen.errors[0], LP_ERR_BUFFER);
+}
+
+int main(void)
+{
+  test_crc();
+  test_frame_layout();
+  test_flags_are_little_endian();
+  test_round_trip_every_type();
+  test_crc_mismatch_is_reported();
+  test_bad_magic_and_version();
+  test_truncated_frame_is_flagged();
+  test_empty_payload_frame_is_legal();
+  test_payload_limit_is_enforced();
+  test_known_types_and_directions();
+  test_page_layout();
+  test_swath_layout();
+  test_job_frames();
+  test_state_layout();
+  test_progress_layout();
+  test_error_layout();
+  test_debug_layout();
+  test_hello_layout();
+  test_wrong_payload_size_is_rejected();
+  test_body_fields();
+  test_pack_row();
+  test_row_bytes();
+  test_stream_splits_and_resyncs();
+  test_stream_waits_for_a_complete_frame();
+  test_stream_skips_a_damaged_frame();
+  test_stream_reports_oversize_and_bad_magic();
+  test_stream_refuses_the_wrong_direction();
+  test_stream_says_when_the_buffer_is_too_small();
+  return lp_test_report("test_lpw1");
+}
