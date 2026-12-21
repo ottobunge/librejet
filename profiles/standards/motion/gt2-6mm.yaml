@@ -1,0 +1,18 @@
+# GT2 timing belt, 6 mm wide, on a 20-tooth pulley: the scan-axis drive.
+# Pitch and tooth count fix the motion; flange and hub differ between makers, so a
+# printed belt guard must be checked against the pulley actually bought.
+belt: GT2
+pitch_mm: 2
+width_mm: 6
+pulley_teeth: 20
+pulley_pitch_diameter_mm: 12.732     # derived: 20 x 2 mm / pi
+pulley_outside_diameter_mm: 12.224   # 0.508 mm under the pitch diameter
+pulley_flange_diameter_mm: 16.0      # 15.2 to 17 between makers: the design assumes 16
+pulley_length_mm: 16.0               # hub included; two M3 set screws
+pulley_bore_mm: 5
+travel_per_revolution_mm: 40.0       # derived: 20 teeth x 2 mm
+idler_teeth: 20                      # plain bearing idler on a 3 mm shaft
+idler_bore_mm: 3
+tension: fixed-idler                 # the idler pulley sits in a slotted printed part
+confidence: estimate                    # a third-party table, not the belt maker's sheet: confirm on the part
+source: https://3d.merkezatolye.com/en/guide/gt2-pulley

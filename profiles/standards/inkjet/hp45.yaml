@@ -1,0 +1,117 @@
+# HP45 thermal inkjet head (the HP 51645A family): the print engine LibreJet is built around.
+#
+# The cartridge is bought, never made.  These are the facts that a holder, a fire
+# circuit, a rasterizer and a driver need from it.  Unless a group says otherwise
+# they come from Ytec3D's HP45 information page and its information pack, both
+# published under CC BY-SA 4.0:  https://ytec3d.com/hp45-inkjet-printhead/
+# The nozzle and pad maps are derived from the pack's workbook by
+# tools/gen_hp45_data.py; the workbook itself is kept verbatim under
+# heads/hp45/upstream/Ytec3D/.
+family: HP45
+reference_cartridge: HP 51645A
+technology: thermal inkjet, drop on demand
+
+nozzles:
+  count: 300
+  rows: 2
+  per_row: 150
+  dpi: 600                    # along the rows; the two rows interleave to make it
+  pitch_um: 42.333            # 25.4 mm / 600
+  orifice_um: 28
+  swath_mm: 12.7              # 300 rows at 600 dpi
+  row_length_mm: 12.7
+  row_separation_mm: 4.0      # "4 mm apart"; 96.4 to 97.6 column pitches in the location table
+  map: heads/hp45/nozzles.json
+  confidence: measured
+  source: https://ytec3D.com/hp45-inkjet-printhead/
+
+contacts:
+  count: 52
+  addresses: 22
+  primitives: 14
+  grounds: 14
+  other: [thermal sense, 10x resistor]
+  map: heads/hp45/contacts.json
+  confidence: measured
+  source: https://ytec3D.com/hp45-inkjet-printhead/
+
+electrical:
+  supply_v: 12
+  address_gate_v: 12                 # opens the gate of a nozzle's FET
+  primitive_v_range: [9, 12]         # falls as the head warms up
+  heater_ohm: 30                     # per nozzle
+  reference_resistor_ohm: 300        # the 10x resistor: stable with temperature
+  thermal_sense_offset_ohm_at_20c: 10    # (thermal sense - 10x) at 20 C
+  thermal_sense_slope_ohm_per_10c: 11
+  thermal_sense_at_80c_ohm: 76       # (thermal sense - 10x) at 80 C
+  confidence: measured
+  source: https://ytec3D.com/hp45-inkjet-printhead/
+
+timing_us:
+  address_to_primitive: 2            # the address opens this long before the primitive
+  primitive_pulse: 2
+  primitive_to_address_off: 3        # the address stays open this long after the primitive
+  column_period_min: 154             # derived: 22 addresses x (2 + 2 + 3)
+  confidence: measured
+  source: https://ytec3D.com/hp45-inkjet-printhead/
+
+limits:
+  max_speed_mm_s: 110                # at 600 dpi: 2600 shots per nozzle per second
+  controller_current_a: 4            # one head, 12 V supply
+  confidence: measured
+  source: https://ytec3D.com/hp45-controller-v4/
+
+rules:
+  - The primitive always closes before its address.  An address closed first destroys the nozzle's FET.
+  - A primitive pulse longer than about 2 us damages the nozzle.
+  - Never fire a nozzle that has no ink.
+  - The nozzles must be the lowest point of the cartridge: it is a fluid-filled device.
+  - Odd primitives reach only odd nozzles and even primitives only even nozzles; both odd and even addresses reach both rows.
+
+envelope:
+  # Ytec3D's simplified model of the cartridge (HP45.STEP), read by rule with
+  # tools/gen_hp45_geometry.py into heads/hp45/geometry.json; that file is the
+  # reference and also carries the feet, the nozzle plate, the ink inlet, the
+  # contact plate and the 52 numbered pads.  Not yet checked on a cartridge.
+  length_mm: 68.998             # along the scan axis, contact end to far end
+  width_mm: 18.8                # across the thickness; the paper-feed axis on the printer
+  height_mm: 91.7               # from the feet to the top of the body
+  nozzle_plate_mm: [18.0, 18.6] # across the thickness x along the scan axis, 0.1 mm above the feet
+  contact_plane_mm: -0.3        # the plane the 52 pads stand on, this far ahead of the contact end
+  contact_plate_face_mm: -0.2   # the face the pads stand on: a tenth behind the plane they reach
+  confidence: vendor model
+  source: heads/hp45/geometry.json
+
+holder:
+  # Where a carriage may rest a cartridge, stop it and cage it: read from the same
+  # model by rule, and copied here field for field so that a CAD script can name
+  # it as ${standards.hp45.holder.*}.  x is across the thickness, y up from the
+  # feet, z along the scan axis from the contact end.  tools/tests checks the copy.
+  rests_on: {y: 13.7, z: [22.0, 46.8]}            # the underside: the widest face that looks down
+  hangs_below:                                    # the smaller flat faces that look down in front of it, nose first
+    - {x: [-9.4, -7.9], y: [9.7, 9.7], z: [19.0, 23.75]}
+    - {x: [-3.5, 3.5], y: [9.7, 9.7], z: [19.0, 26.5]}
+    - {x: [-8.9, -4.9], y: [13.2, 13.2], z: [27.5, 30.5]}
+  shelf_from_z: 31.0                              # behind the last of them, the groove's ramp included
+  underside_groove: {x: [-9.4, -4.4], y: [13.2, 13.7], z: [27.0, 31.0]}  # cut up into the underside; a rib of the shelf could sit in it
+  stop_face: {z: 59.8, y: [26.7, 78.7]}           # the tallest face that looks back along the body
+  beyond_the_stop:                                # what stands just behind it
+    - {x: [-3.4, -2.3], y: [25.7, 31.0], z: [59.761, 63.2]}   # a hook on one cheek
+    - {x: [-9.4, 9.4], y: [74.7, 89.2], z: [55.038, 68.03]}   # the back of the upper body: round and ribbed
+  stop_window_y: [31.0, 74.7]                     # the tallest band of the stop face with nothing behind it
+  clamp_slope: {y: [82.987, 89.542], z: [66.112, 68.498], normal: [0.0, 0.342, 0.9397], tilt_deg: 20.0}  # the bevel that closes the top of the back, tilted from the vertical, and its outward normal
+  far_z: 68.498                                   # the farthest anything reaches along the scan axis
+  front_tab: {x: [-1.0, 1.0], y: [79.0, 87.7], z: [-0.5, 3.619]}
+  confidence: vendor model
+  source: heads/hp45/geometry.json
+
+connector:
+  # The board connector the pads push into (Molex 52180-H01), from Ytec3D's
+  # footprint for it, in the holder's frame: x across the thickness, y up from
+  # the feet.  Only its outline is known: how far its contacts stand proud of
+  # its face is not, so a carriage gives the board slotted holes and sets the
+  # connector to a cartridge once.
+  across_mm: [-9.28, 9.78]
+  up_mm: [11.85, 45.2]
+  confidence: vendor model
+  source: heads/hp45/geometry.json

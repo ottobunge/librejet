@@ -1,0 +1,524 @@
+{
+  "schema": "librejet.head-geometry/1",
+  "source": {
+    "author": "Ytec3D",
+    "license": "CC-BY-SA-4.0",
+    "page": "https://ytec3d.com/hp45-inkjet-printhead/",
+    "model": "heads/hp45/upstream/Ytec3D/HP45.STEP",
+    "model_from": "https://ytec3d.com/wp-content/uploads/2021/05/HP45-information-20210523.zip",
+    "connector_data": "heads/hp45/connector.json",
+    "connector_data_from": "transcribed from Ytec3D's footprint for the Molex 52180-H01; the footprint file itself is not redistributed",
+    "connector": "Molex 52180-H01"
+  },
+  "frame": {
+    "units": "mm",
+    "name": "cartridge",
+    "origin": "middle of the contact end, on the level of the feet",
+    "x": "across the 18.8 mm thickness; on a printer this is the paper-feed axis",
+    "y": "from the feet up to the top of the cartridge; vertical on a printer, up is positive",
+    "z": "from the contact end along the body; the scan axis on a printer",
+    "pads_face": "-z, on the contact end"
+  },
+  "confidence": "vendor model, not yet checked on a physical cartridge",
+  "envelope": {
+    "min": [
+      -9.4,
+      0.0,
+      -0.5
+    ],
+    "max": [
+      9.4,
+      91.7,
+      68.498
+    ],
+    "size": [
+      18.8,
+      91.7,
+      68.998
+    ]
+  },
+  "solids": {
+    "body": "Cut-Extrude5",
+    "nozzle_assembly": "Mirror3",
+    "planes": 337
+  },
+  "body": {
+    "min": [
+      -9.4,
+      0.0,
+      -0.5
+    ],
+    "max": [
+      9.4,
+      91.7,
+      68.498
+    ],
+    "size": [
+      18.8,
+      91.7,
+      68.998
+    ]
+  },
+  "nozzle_assembly": {
+    "min": [
+      -9.0,
+      0.1,
+      -0.3
+    ],
+    "max": [
+      9.0,
+      44.3,
+      19.2
+    ],
+    "size": [
+      18.0,
+      44.2,
+      19.5
+    ]
+  },
+  "nozzle_plate": {
+    "min": [
+      -9.0,
+      0.1,
+      0.2
+    ],
+    "max": [
+      9.0,
+      0.1,
+      18.8
+    ],
+    "size": [
+      18.0,
+      0.0,
+      18.6
+    ]
+  },
+  "back_face": {
+    "min": [
+      -9.4,
+      0.0,
+      0.0
+    ],
+    "max": [
+      9.4,
+      78.7,
+      0.0
+    ],
+    "size": [
+      18.8,
+      78.7,
+      0.0
+    ]
+  },
+  "back_tab": {
+    "min": [
+      -1.0,
+      79.5,
+      -0.5
+    ],
+    "max": [
+      1.0,
+      87.2,
+      -0.5
+    ],
+    "size": [
+      2.0,
+      7.7,
+      0.0
+    ]
+  },
+  "top": {
+    "min": [
+      -9.4,
+      91.7,
+      13.0
+    ],
+    "max": [
+      9.4,
+      91.7,
+      46.8
+    ],
+    "size": [
+      18.8,
+      0.0,
+      33.8
+    ]
+  },
+  "contact_plate": {
+    "min": [
+      -9.0,
+      0.5,
+      -0.2
+    ],
+    "max": [
+      9.0,
+      44.3,
+      -0.2
+    ],
+    "size": [
+      18.0,
+      43.8,
+      0.0
+    ]
+  },
+  "ink_inlet": {
+    "opening_plane_y": 9.7,
+    "floor_y": 13.7,
+    "bore_half_width": 2.0,
+    "flange_half_width": 3.5,
+    "bore": {
+      "min": [
+        -2.0,
+        9.7,
+        19.0
+      ],
+      "max": [
+        2.0,
+        13.7,
+        24.1
+      ]
+    },
+    "flange": {
+      "min": [
+        -3.5,
+        9.7,
+        19.0
+      ],
+      "max": [
+        3.5,
+        13.7,
+        25.5
+      ]
+    },
+    "other_walls": [
+      {
+        "min": [
+          -7.9,
+          9.7,
+          19.0
+        ],
+        "max": [
+          -7.9,
+          13.7,
+          23.75
+        ]
+      }
+    ]
+  },
+  "side_slot": {
+    "walls_x": [
+      -6.9,
+      -4.9
+    ],
+    "min": [
+      -6.9,
+      76.314,
+      55.038
+    ],
+    "max": [
+      -4.9,
+      89.2,
+      67.558
+    ]
+  },
+  "pad_plane_z": -0.3,
+  "holder": {
+    "rests_on": {
+      "y": 13.7,
+      "z": [
+        22.0,
+        46.8
+      ]
+    },
+    "hangs_below": [
+      {
+        "x": [
+          -9.4,
+          -7.9
+        ],
+        "y": [
+          9.7,
+          9.7
+        ],
+        "z": [
+          19.0,
+          23.75
+        ]
+      },
+      {
+        "x": [
+          -3.5,
+          3.5
+        ],
+        "y": [
+          9.7,
+          9.7
+        ],
+        "z": [
+          19.0,
+          26.5
+        ]
+      },
+      {
+        "x": [
+          -8.9,
+          -4.9
+        ],
+        "y": [
+          13.2,
+          13.2
+        ],
+        "z": [
+          27.5,
+          30.5
+        ]
+      }
+    ],
+    "shelf_from_z": 31.0,
+    "underside_groove": {
+      "x": [
+        -9.4,
+        -4.4
+      ],
+      "y": [
+        13.2,
+        13.7
+      ],
+      "z": [
+        27.0,
+        31.0
+      ]
+    },
+    "stop_face": {
+      "z": 59.8,
+      "y": [
+        26.7,
+        78.7
+      ]
+    },
+    "beyond_the_stop": [
+      {
+        "x": [
+          -3.4,
+          -2.3
+        ],
+        "y": [
+          25.7,
+          31.0
+        ],
+        "z": [
+          59.761,
+          63.2
+        ]
+      },
+      {
+        "x": [
+          -9.4,
+          9.4
+        ],
+        "y": [
+          74.7,
+          89.2
+        ],
+        "z": [
+          55.038,
+          68.03
+        ]
+      }
+    ],
+    "stop_window_y": [
+      31.0,
+      74.7
+    ],
+    "clamp_slope": {
+      "y": [
+        82.987,
+        89.542
+      ],
+      "z": [
+        66.112,
+        68.498
+      ],
+      "normal": [
+        0.0,
+        0.342,
+        0.9397
+      ],
+      "tilt_deg": 20.0
+    },
+    "far_z": 68.498,
+    "front_tab": {
+      "x": [
+        -1.0,
+        1.0
+      ],
+      "y": [
+        79.0,
+        87.7
+      ],
+      "z": [
+        -0.5,
+        3.619
+      ]
+    }
+  },
+  "connector": {
+    "part": "Molex 52180-H01",
+    "data": "heads/hp45/connector.json",
+    "pad_diameter": 1.3,
+    "pad_extent": {
+      "x": [
+        -6.98,
+        6.98
+      ],
+      "y": [
+        -26.14,
+        -4.3
+      ]
+    },
+    "silk_outline": {
+      "x": [
+        -9.28,
+        9.78
+      ],
+      "y": [
+        -33.35,
+        0.0
+      ]
+    },
+    "to_cartridge": {
+      "x": "x",
+      "y": "-y + 11.85"
+    },
+    "worst_pad_offset_from_model": 0.36
+  },
+  "feet": [
+    {"max": [-8.9, 0.0, 19.0], "min": [-9.4, 0.0, 0.0], "size": [0.5, 0.0, 19.0]},
+    {"max": [9.4, 0.0, 19.0], "min": [8.9, 0.0, 0.0], "size": [0.5, 0.0, 19.0]}
+  ],
+  "pad_size": [
+    1.6,
+    1.9
+  ],
+  "pads": [
+    {"model_dx": 0.07, "model_dy": -0.3, "name": "A9", "pad": 1, "x": 6.98, "y": 16.15},
+    {"model_dx": -0.07, "model_dy": -0.3, "name": "G6", "pad": 2, "x": -6.98, "y": 16.15},
+    {"model_dx": 0.02, "model_dy": -0.35, "name": "PS7", "pad": 3, "x": 5.18, "y": 16.4},
+    {"model_dx": -0.02, "model_dy": -0.35, "name": "PS6", "pad": 4, "x": -5.18, "y": 16.4},
+    {"model_dx": 0.07, "model_dy": -0.25, "name": "G7", "pad": 5, "x": 6.98, "y": 18.2},
+    {"model_dx": -0.07, "model_dy": -0.25, "name": "A11", "pad": 6, "x": -6.98, "y": 18.2},
+    {"model_dx": 0.02, "model_dy": -0.25, "name": "PS5", "pad": 7, "x": 5.18, "y": 18.45},
+    {"model_dx": -0.02, "model_dy": -0.25, "name": "A13", "pad": 8, "x": -5.18, "y": 18.45},
+    {"model_dx": 0.07, "model_dy": -0.2, "name": "G5", "pad": 9, "x": 6.98, "y": 20.25},
+    {"model_dx": -0.07, "model_dy": -0.2, "name": "G4", "pad": 10, "x": -6.98, "y": 20.25},
+    {"model_dx": 0.02, "model_dy": -0.15, "name": "G3", "pad": 11, "x": 5.18, "y": 20.5},
+    {"model_dx": -0.02, "model_dy": -0.15, "name": "PS4", "pad": 12, "x": -5.18, "y": 20.5},
+    {"model_dx": 0.07, "model_dy": -0.1, "name": "PS3", "pad": 13, "x": 6.98, "y": 22.3},
+    {"model_dx": -0.07, "model_dy": -0.1, "name": "A15", "pad": 14, "x": -6.98, "y": 22.3},
+    {"model_dx": 0.02, "model_dy": -0.1, "name": "A7", "pad": 15, "x": 5.18, "y": 22.55},
+    {"model_dx": -0.02, "model_dy": -0.1, "name": "A17", "pad": 16, "x": -5.18, "y": 22.55},
+    {"model_dx": 0.07, "model_dy": -0.05, "name": "A5", "pad": 17, "x": 6.98, "y": 24.35},
+    {"model_dx": -0.07, "model_dy": -0.05, "name": "G2", "pad": 18, "x": -6.98, "y": 24.35},
+    {"model_dx": 0.02, "model_dy": -0.1, "name": "G1", "pad": 19, "x": 5.18, "y": 24.6},
+    {"model_dx": -0.02, "model_dy": -0.1, "name": "PS2", "pad": 20, "x": -5.18, "y": 24.6},
+    {"model_dx": 0.07, "model_dy": -0.05, "name": "PS1", "pad": 21, "x": 6.98, "y": 26.45},
+    {"model_dx": -0.07, "model_dy": -0.05, "name": "A19", "pad": 22, "x": -6.98, "y": 26.45},
+    {"model_dx": 0.02, "model_dy": -0.05, "name": "A3", "pad": 23, "x": 5.18, "y": 26.65},
+    {"model_dx": -0.02, "model_dy": -0.05, "name": "A21", "pad": 24, "x": -5.18, "y": 26.65},
+    {"model_dx": 0.07, "model_dy": 0.0, "name": "A1", "pad": 25, "x": 6.98, "y": 28.55},
+    {"model_dx": -0.07, "model_dy": 0.0, "name": "A22", "pad": 26, "x": -6.98, "y": 28.55},
+    {"model_dx": -0.15, "model_dy": 0.1, "name": "TSR", "pad": 27, "x": 5.18, "y": 28.75},
+    {"model_dx": 0.15, "model_dy": 0.1, "name": "R10X", "pad": 28, "x": -5.18, "y": 28.75},
+    {"model_dx": 0.07, "model_dy": 0.1, "name": "A2", "pad": 29, "x": 6.98, "y": 30.75},
+    {"model_dx": -0.07, "model_dy": 0.1, "name": "A20", "pad": 30, "x": -6.98, "y": 30.75},
+    {"model_dx": 0.02, "model_dy": 0.1, "name": "A4", "pad": 31, "x": 5.18, "y": 30.95},
+    {"model_dx": -0.02, "model_dy": 0.1, "name": "PS14", "pad": 32, "x": -5.18, "y": 30.95},
+    {"model_dx": -0.03, "model_dy": 0.1, "name": "PS13", "pad": 33, "x": 3.38, "y": 31.15},
+    {"model_dx": 0.03, "model_dy": 0.1, "name": "G14", "pad": 34, "x": -3.38, "y": 31.15},
+    {"model_dx": 0.07, "model_dy": 0.07, "name": "G13", "pad": 35, "x": 6.98, "y": 33.03},
+    {"model_dx": -0.07, "model_dy": 0.07, "name": "A18", "pad": 36, "x": -6.98, "y": 33.03},
+    {"model_dx": 0.02, "model_dy": 0.12, "name": "A6", "pad": 37, "x": 5.18, "y": 33.23},
+    {"model_dx": -0.02, "model_dy": 0.12, "name": "A16", "pad": 38, "x": -5.18, "y": 33.23},
+    {"model_dx": -0.03, "model_dy": 0.32, "name": "A8", "pad": 39, "x": 3.38, "y": 33.23},
+    {"model_dx": 0.03, "model_dy": 0.12, "name": "PS12", "pad": 40, "x": -3.38, "y": 33.43},
+    {"model_dx": 0.07, "model_dy": 0.14, "name": "PS11", "pad": 41, "x": 6.98, "y": 35.31},
+    {"model_dx": -0.07, "model_dy": 0.14, "name": "G12", "pad": 42, "x": -6.98, "y": 35.31},
+    {"model_dx": 0.02, "model_dy": 0.14, "name": "G11", "pad": 43, "x": 5.18, "y": 35.51},
+    {"model_dx": -0.02, "model_dy": 0.14, "name": "G10", "pad": 44, "x": -5.18, "y": 35.51},
+    {"model_dx": -0.03, "model_dy": 0.34, "name": "A10", "pad": 45, "x": 3.38, "y": 35.51},
+    {"model_dx": 0.03, "model_dy": 0.14, "name": "PS10", "pad": 46, "x": -3.38, "y": 35.71},
+    {"model_dx": 0.07, "model_dy": 0.16, "name": "A12", "pad": 47, "x": 6.98, "y": 37.59},
+    {"model_dx": -0.07, "model_dy": 0.16, "name": "G8", "pad": 48, "x": -6.98, "y": 37.59},
+    {"model_dx": 0.02, "model_dy": 0.16, "name": "PS9", "pad": 49, "x": 5.18, "y": 37.79},
+    {"model_dx": -0.02, "model_dy": 0.16, "name": "PS8", "pad": 50, "x": -5.18, "y": 37.79},
+    {"model_dx": -0.03, "model_dy": 0.36, "name": "G9", "pad": 51, "x": 3.38, "y": 37.79},
+    {"model_dx": 0.03, "model_dy": 0.16, "name": "A14", "pad": 52, "x": -3.38, "y": 37.99}
+  ],
+  "pads_model": [
+    {"x": -7.05, "y": 15.85},
+    {"x": -7.05, "y": 17.95},
+    {"x": -7.05, "y": 20.05},
+    {"x": -7.05, "y": 22.2},
+    {"x": -7.05, "y": 24.3},
+    {"x": -7.05, "y": 26.4},
+    {"x": -7.05, "y": 28.55},
+    {"x": -7.05, "y": 30.85},
+    {"x": -7.05, "y": 33.1},
+    {"x": -7.05, "y": 35.45},
+    {"x": -7.05, "y": 37.75},
+    {"x": -5.2, "y": 16.05},
+    {"x": -5.2, "y": 18.2},
+    {"x": -5.2, "y": 20.35},
+    {"x": -5.2, "y": 22.45},
+    {"x": -5.2, "y": 24.5},
+    {"x": -5.2, "y": 26.6},
+    {"x": -5.2, "y": 31.05},
+    {"x": -5.2, "y": 33.35},
+    {"x": -5.2, "y": 35.65},
+    {"x": -5.2, "y": 37.95},
+    {"x": -5.03, "y": 28.85},
+    {"x": -3.35, "y": 31.25},
+    {"x": -3.35, "y": 33.55},
+    {"x": -3.35, "y": 35.85},
+    {"x": -3.35, "y": 38.15},
+    {"x": 3.35, "y": 31.25},
+    {"x": 3.35, "y": 33.55},
+    {"x": 3.35, "y": 35.85},
+    {"x": 3.35, "y": 38.15},
+    {"x": 5.03, "y": 28.85},
+    {"x": 5.2, "y": 16.05},
+    {"x": 5.2, "y": 18.2},
+    {"x": 5.2, "y": 20.35},
+    {"x": 5.2, "y": 22.45},
+    {"x": 5.2, "y": 24.5},
+    {"x": 5.2, "y": 26.6},
+    {"x": 5.2, "y": 31.05},
+    {"x": 5.2, "y": 33.35},
+    {"x": 5.2, "y": 35.65},
+    {"x": 5.2, "y": 37.95},
+    {"x": 7.05, "y": 15.85},
+    {"x": 7.05, "y": 17.95},
+    {"x": 7.05, "y": 20.05},
+    {"x": 7.05, "y": 22.2},
+    {"x": 7.05, "y": 24.3},
+    {"x": 7.05, "y": 26.4},
+    {"x": 7.05, "y": 28.55},
+    {"x": 7.05, "y": 30.85},
+    {"x": 7.05, "y": 33.1},
+    {"x": 7.05, "y": 35.45},
+    {"x": 7.05, "y": 37.75}
+  ],
+  "connector_locating_holes": [
+    {"drill": [1.5, 1.5], "shape": "oval", "size": [1.5, 1.5], "x": 7.3, "y": -31.8},
+    {"drill": [2.0, 1.5], "shape": "oval", "size": [2.0, 1.5], "x": -6.8, "y": -31.8},
+    {"drill": [2.8, 2.8], "shape": "circle", "size": [2.8, 2.8], "x": 0.0, "y": -22.8},
+    {"drill": [3.8, 3.8], "shape": "circle", "size": [3.8, 3.8], "x": 0.0, "y": -14.35},
+    {"drill": [2.8, 2.8], "shape": "circle", "size": [2.8, 2.8], "x": 0.0, "y": -9.3},
+    {"drill": [1.5, 2.0], "shape": "oval", "size": [1.5, 2.0], "x": 6.1, "y": -1.4}
+  ],
+  "open_questions": [
+    "The model's pads run about 2 % longer than the connector footprint (worst offset 0.36 mm). The footprint follows the connector maker's drawing and is what the PCB must match; measure a cartridge before tightening the holder.",
+    "Ytec3D's model is simplified: curves are not modelled and the spring tab is a block.",
+    "Where a carriage may clamp the cartridge is read from the model: a 20 degree bevel closes the top of its back. Check it on a cartridge before cutting a screw seat to it."
+  ]
+}

@@ -1,0 +1,14 @@
+# T8 lead screw: 8 mm diameter, 2 mm pitch, four starts, so one turn lifts 8 mm.
+# Used wherever something must be set by hand or by a slow motor (the head gap
+# adjuster, the tray lift spring tensioner).
+diameter_mm: 8
+pitch_mm: 2
+starts: 4
+lead_mm: 8.0
+thread: Tr8x8
+nut: T8-brass
+nut_diameter_mm: 22.0                 # common brass nut, 4 mounting holes on a 16 mm square
+nut_length_mm: 10.0                   # plain nut; the flanged version is 15 mm: measure yours
+nut_mounting_hole_mm: 3.5
+confidence: datasheet
+source: https://bulkman3d.com/product/hd0022

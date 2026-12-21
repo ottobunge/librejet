@@ -1,0 +1,373 @@
+{
+ "hello.hex": {
+  "frames": [
+   {
+    "type": "HELLO"
+   },
+   {
+    "type": "HELLO",
+    "capabilities": {
+     "protocol": 1,
+     "model": "librejet-ref",
+     "serial": "LJ-000001",
+     "firmware": {
+      "name": "lpfw",
+      "version": "0.1.0",
+      "commit": "0000000"
+     },
+     "kind": "inkjet",
+     "colors": [
+      [
+       "K"
+      ],
+      [
+       "K",
+       "C",
+       "M",
+       "Y"
+      ]
+     ],
+     "duplex": {
+      "binding": "long_edge",
+      "back_transform": "mirror_x"
+     },
+     "planes": [
+      "K",
+      "C",
+      "M",
+      "Y"
+     ],
+     "dpi": [
+      600,
+      600
+     ],
+     "swath": {
+      "kind": "raster",
+      "rows": 50
+     },
+     "page": {
+      "width_px": 4961,
+      "height_px": 7016
+     },
+     "printable": {
+      "x0": 60,
+      "y0": 120,
+      "width": 4800,
+      "height": 6600
+     },
+     "bits_per_pixel": 1,
+     "planes_interleaved": true,
+     "trays": [
+      {
+       "id": 1,
+       "name": "tray-1"
+      },
+      {
+       "id": 2,
+       "name": "manual"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "job_k_simplex.hex": {
+  "frames": [
+   {
+    "type": "JOB_START",
+    "body": {
+     "job_id": 7
+    }
+   },
+   {
+    "type": "PAGE",
+    "body": {
+     "job_id": 7,
+     "page_no": 1,
+     "side": 0,
+     "tray": 1,
+     "plane_set": 0,
+     "reserved": 0,
+     "width_px": 4961,
+     "height_px": 7016,
+     "plane_count": 1,
+     "reserved2": 0
+    }
+   },
+   {
+    "type": "SWATH",
+    "body": {
+     "job_id": 7,
+     "page_no": 1,
+     "row": 0,
+     "rows": 2,
+     "width_px": 4961,
+     "plane_count": 1,
+     "row_bytes": 621
+    },
+    "data": {
+     "bytes": 1242,
+     "sha256": "cfce527fed11211d0dbf4bfa50e3750d3cfee33c100f8fed742e657947a203a9"
+    }
+   },
+   {
+    "type": "DATA_ACK",
+    "body": {
+     "job_id": 7
+    }
+   },
+   {
+    "type": "SWATH",
+    "body": {
+     "job_id": 7,
+     "page_no": 1,
+     "row": 2,
+     "rows": 2,
+     "width_px": 4961,
+     "plane_count": 1,
+     "row_bytes": 621
+    },
+    "data": {
+     "bytes": 1242,
+     "sha256": "653b5ab3a9c5db7e5181f804ff5d192a44963578a38c443cd9563c3d59b80c8e"
+    }
+   },
+   {
+    "type": "PROGRESS",
+    "body": {
+     "job_id": 7,
+     "page_no": 1,
+     "side": 0,
+     "rows_done": 4,
+     "rows_total": 7016
+    }
+   },
+   {
+    "type": "JOB_END",
+    "body": {
+     "job_id": 7
+    }
+   },
+   {
+    "type": "COMMIT",
+    "body": {
+     "job_id": 7
+    }
+   }
+  ]
+ },
+ "job_cmyk_duplex.hex": {
+  "frames": [
+   {
+    "type": "JOB_START",
+    "body": {
+     "job_id": 9
+    }
+   },
+   {
+    "type": "PAGE",
+    "body": {
+     "job_id": 9,
+     "page_no": 1,
+     "side": 0,
+     "tray": 1,
+     "plane_set": 1,
+     "reserved": 0,
+     "width_px": 4961,
+     "height_px": 7016,
+     "plane_count": 4,
+     "reserved2": 0
+    }
+   },
+   {
+    "type": "SWATH",
+    "body": {
+     "job_id": 9,
+     "page_no": 1,
+     "row": 0,
+     "rows": 2,
+     "width_px": 4961,
+     "plane_count": 4,
+     "row_bytes": 621
+    },
+    "data": {
+     "bytes": 4968,
+     "sha256": "bc1cc919b01ce763c6f53914d2a70181db256a7e5a01e5f3802eaa94675cd102"
+    }
+   },
+   {
+    "type": "STATE",
+    "body": {
+     "state": 1,
+     "tray": 1,
+     "media": 0,
+     "duplex": 1,
+     "media_present": 1,
+     "cover_open": 0,
+     "committed": 0,
+     "reserved": 0,
+     "job_id": 9,
+     "pages_completed": 0,
+     "error_code": 0
+    }
+   },
+   {
+    "type": "SWATH",
+    "body": {
+     "job_id": 9,
+     "page_no": 1,
+     "row": 2,
+     "rows": 2,
+     "width_px": 4961,
+     "plane_count": 4,
+     "row_bytes": 621
+    },
+    "data": {
+     "bytes": 4968,
+     "sha256": "10d19c2a62cc74fa5a24eee774621016d6ce6fdf7a39306ed50ef6bc9edc858f"
+    }
+   },
+   {
+    "type": "PAGE",
+    "body": {
+     "job_id": 9,
+     "page_no": 1,
+     "side": 1,
+     "tray": 1,
+     "plane_set": 1,
+     "reserved": 0,
+     "width_px": 4961,
+     "height_px": 7016,
+     "plane_count": 4,
+     "reserved2": 0
+    }
+   },
+   {
+    "type": "SWATH",
+    "body": {
+     "job_id": 9,
+     "page_no": 1,
+     "row": 4,
+     "rows": 2,
+     "width_px": 4961,
+     "plane_count": 4,
+     "row_bytes": 621
+    },
+    "data": {
+     "bytes": 4968,
+     "sha256": "e11a7a6f9af3837dfe9e5b58a28a5adb966b4cb70aeea6ebd8184573b892ceaa"
+    }
+   },
+   {
+    "type": "DATA_ACK",
+    "body": {
+     "job_id": 9
+    }
+   },
+   {
+    "type": "SWATH",
+    "body": {
+     "job_id": 9,
+     "page_no": 1,
+     "row": 6,
+     "rows": 2,
+     "width_px": 4961,
+     "plane_count": 4,
+     "row_bytes": 621
+    },
+    "data": {
+     "bytes": 4968,
+     "sha256": "c02d4afdcf6ebb9ea9646e5cdd3793c915eb446936a06b36e5a8c6d37e5b9fd8"
+    }
+   },
+   {
+    "type": "JOB_END",
+    "body": {
+     "job_id": 9
+    }
+   },
+   {
+    "type": "PROGRESS",
+    "body": {
+     "job_id": 9,
+     "page_no": 1,
+     "side": 1,
+     "rows_done": 8,
+     "rows_total": 7016
+    }
+   },
+   {
+    "type": "COMMIT",
+    "body": {
+     "job_id": 9
+    }
+   },
+   {
+    "type": "STATE",
+    "body": {
+     "state": 0,
+     "tray": 1,
+     "media": 0,
+     "duplex": 1,
+     "media_present": 0,
+     "cover_open": 0,
+     "committed": 1,
+     "reserved": 0,
+     "job_id": 9,
+     "pages_completed": 1,
+     "error_code": 0
+    }
+   }
+  ]
+ },
+ "errors.hex": {
+  "frames": [
+   {
+    "type": "JOB_START",
+    "body": {
+     "job_id": 3
+    }
+   },
+   {
+    "type": "ERROR",
+    "body": {
+     "job_id": 3,
+     "code": 4,
+     "message": "no paper in tray 1"
+    }
+   },
+   {
+    "type": "CANCEL",
+    "body": {
+     "job_id": 3
+    }
+   },
+   {
+    "type": "ERROR",
+    "body": {
+     "job_id": 3,
+     "code": 5,
+     "message": "papier bloqué à l'entrée"
+    }
+   },
+   {
+    "type": "DEBUG",
+    "body": {
+     "channel": 1,
+     "text": "state=error"
+    }
+   },
+   {
+    "type": "ERROR",
+    "body": {
+     "job_id": 3,
+     "code": 7,
+     "message": "plane set 5"
+    }
+   }
+  ]
+ },
+ "empty.hex": {
+  "frames": []
+ }
+}

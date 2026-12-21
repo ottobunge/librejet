@@ -1,0 +1,27 @@
+librejet is free and open source.  Hardware, software and documentation are
+best served by different licences, so different parts of this repository are
+under different ones.  The full texts are in LICENSES/.
+
+  cad/, profiles/, heads/hp45/connector.json
+      CERN Open Hardware Licence Version 2 - Strongly Reciprocal
+      (LICENSES/CERN-OHL-S-2.0.txt)
+
+  tools/, protocol/, software/, firmware/, and the build files
+  (flake.nix, flake.lock, nix/, Taskfile.yml, .github/)
+      GNU General Public License, version 3 or later
+      (LICENSES/GPL-3.0-or-later.txt)
+
+  docs/
+      Creative Commons Attribution-ShareAlike 4.0 International
+      (LICENSES/CC-BY-SA-4.0.txt)
+
+  heads/hp45/geometry.json, heads/hp45/contacts.json, heads/hp45/nozzles.json
+      derived from Ytec3D's files, so under their licence:
+      Creative Commons Attribution-ShareAlike 4.0 International
+      (LICENSES/CC-BY-SA-4.0.txt)
+
+  heads/hp45/upstream/
+      the files of other authors, under their own licences; see NOTICE.md
+
+A file that states its own licence at its top is under that licence.
+Third-party material keeps its authors' licence; NOTICE.md lists it.

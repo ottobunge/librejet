@@ -1,0 +1,12 @@
+# 2020 aluminium extrusion, the four-slot V-groove profile (OpenBuilds "V-Slot 20x20",
+# released as open-source hardware).  The frame is built from it; printed corner
+# brackets and T-nuts join the beams.
+type: 2020-vslot
+outer_mm: [20, 20]
+slot_width_mm: 6.0                   # the opening: 6.0 to 6.2
+slot_depth_mm: 6.1
+slots: 4
+tnut_threads: [M3, M4, M5]
+standard: openbuilds-vslot
+confidence: estimate                    # a third-party summary, not the maker's drawing: confirm on the profile
+source: https://crafti.com/connection-types/european-20-series-v-slot

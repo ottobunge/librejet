@@ -1,0 +1,21 @@
+# One Raspberry Pi Pico runs the machine: motion, the head's fire circuit and the
+# LPW-1 link to the host.
+#
+# ASSUMPTIONS at this stage; the firmware lane pins the real pin map and the
+# electronics lane the real board, and both then correct this file.
+electronics:
+  mcu_standard: rp2040-pico
+  mcu_count: 1
+  driver_standard: stepstick
+  drivers: 2                         # one stepstick per motor: carriage scan, paper feed
+  motor_supply_v: 12
+  head_driver: lpd-hp45-a            # this project's own fire circuit board for the HP45
+  head_driver_count: 1               # one per head, on a shared SPI bus with its own chip select
+  encoder_sensor: 1                  # quadrature A/B, optional: the machine also runs open loop
+  endstops: 2                        # paper-in, paper-out: photo-interrupters
+  power:
+    supply_v: 12
+    supply_w: 60                     # one HP45 draws under 4 A; the motors take the same rail
+    logic_v: 3.3
+  interfaces: [usb]
+  confidence: assumption

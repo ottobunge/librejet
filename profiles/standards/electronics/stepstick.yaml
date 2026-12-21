@@ -1,0 +1,12 @@
+# StepStick stepper driver carrier: the 15.24 x 20.32 mm plug-in module with two
+# rows of eight 2.54 mm pins.  A4988 or TMC2208/2209 fit the same socket.
+carrier: stepstick
+size_mm: [15.24, 20.32]
+pins: 16
+pin_pitch_mm: 2.54
+logic_v: [3.3, 5.0]
+drivers: [A4988, TMC2208, TMC2209]
+motor_supply_v_max: 35.0           # A4988; TMC2208 and TMC2209 stop at 29 V
+microsteps_max: 16                 # A4988; the TMC parts interpolate up to 256
+confidence: datasheet
+source: https://www.pololu.com/product/1182

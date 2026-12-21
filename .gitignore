@@ -1,0 +1,22 @@
+# build outputs
+build/
+.result
+dist/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.cache/
+*.pyc
+# in-repo scratch: reference packs, probe scripts, lane notes (kept out of history)
+.work/
+# firmware build trees anywhere
+firmware/**/build/
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+# secrets never belong in the repository
+.env
+*.pem
+secrets.*

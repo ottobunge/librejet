@@ -1,0 +1,29 @@
+# HIWIN MGN12 miniature linear guide with an MGN12C carriage: the carriage rail of the scan axis.
+#
+# Block: catalogue GW-13-1-EN-2606-K, table 3.124.  Rail: table 3.126.
+# Heights are measured from the bottom face of the rail.
+rail_width_mm: 12
+rail_height_mm: 8
+rail_hole_pitch_mm: 25
+rail_mounting_hole: M3              # 3.5 mm through, 6 mm counterbore 4.5 mm deep; M3 x 10 assembly screw
+rail_standard_end_mm: 35            # E1 = E2 on a standard-length rail
+rail_end_to_hole_min_mm: 5          # E1/2 on a cut rail: 5 to 20
+rail_end_to_hole_max_mm: 20
+rail_mass_kg_per_m: 0.65
+carriage: MGN12C
+carriage_height_mm: 13.0            # H, over the rail
+carriage_height_above_rail_mm: 3.0  # H1
+carriage_rail_contact_height_mm: 7.5  # N
+carriage_width_mm: 27.0             # W
+carriage_length_mm: 34.7            # L
+carriage_length_inner_mm: 21.7      # L1
+carriage_hole_pitch_across_mm: 20   # B
+carriage_hole_pitch_along_mm: 15    # C
+carriage_hole_offset_mm: 3.5        # B1
+carriage_mounting_hole: M3          # 4 x M3 x 3.5
+carriage_pin_diameter_mm: 2         # Gn: the locating pin hole
+carriage_dynamic_load_n: 2840
+carriage_static_load_n: 3920
+carriage_mass_kg: 0.030
+confidence: datasheet
+source: https://www.damencnc.com/userdata/file/HIWIN-Catalogue-Linear-Guideways_2026.PDF

@@ -1,0 +1,16 @@
+{
+ "title": "HP45 cartridge, Ytec3D model",
+ "notes": [
+  "The vendor envelope every holder must clear.  Ytec3D's simplified model (CC BY-SA 4.0) is imported and turned into the printer's frame: X is the scan axis, running from the contact end along the body; Y is the paper-feed axis, across the 18.8 mm thickness, with the nozzle column spanning y -6.35..6.35; Z is up, from the feet, so the nozzles look down -Z and sit 0.1 mm above the level of the feet.",
+  "The origin stays where the model puts it: the middle of the contact end on the level of the feet.  The numbers behind every dimension are in heads/hp45/geometry.json (tools/gen_hp45_geometry.py).",
+  "Curves are not modelled and there is no ink port: the model shows the inlet that joins the nozzle assembly to the reservoir inside the cartridge.  How ink is supplied (a refilled original cartridge, or a refillable one) is an open design decision and is not this envelope's."
+ ],
+ "commands": [
+  {"command": "file.insert_step", "params": {"path": "$ROOT/heads/hp45/upstream/Ytec3D/HP45.STEP", "flatten": true}},
+  {"command": "solid.move", "params": {"bodies": ["Cut-Extrude5", "Mirror3"], "matrix": [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0]}},
+  {"command": "body.rename", "params": {"body": "Cut-Extrude5", "name": "hp45_body"}},
+  {"command": "body.rename", "params": {"body": "Mirror3", "name": "hp45_nozzle_assembly"}},
+  {"command": "appearance.assign", "params": {"bodies": ["hp45_body"], "color": "#2e6b2e"}},
+  {"command": "appearance.assign", "params": {"bodies": ["hp45_nozzle_assembly"], "color": "#8a8f98"}}
+ ]
+}

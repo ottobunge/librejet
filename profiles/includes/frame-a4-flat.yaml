@@ -1,0 +1,41 @@
+# The body every LibreJet A4 variant shares: a flat, straight-through paper path.
+#
+# The paper lies flat and horizontal under the carriage while it is printed, the
+# way a flatbed writer or a large-format flatbed carries it.  That is a design
+# decision, not a fact: the HP45 must print with its nozzles facing down (the
+# cartridge is a fluid-filled device), which rules out printing on the vertical
+# platen of the usual U-shaped office path.
+#
+# Every number below is an ASSUMPTION at this stage.  The CAD build measures the
+# real assemblies and the profiles are then corrected from the build report.
+frame:
+  name: frame-a4-flat
+  standard: extrusion-2020
+  outer_mm: [520, 440, 250]           # X, Y, Z over the feet
+  mass_kg: 8
+  confidence: assumption
+
+paper_path:
+  shape: straight-through
+  plane: horizontal
+  platen_length_mm: 120               # the flat stretch under the carriage
+  platen_width_mm: 240
+  paper_gap_mm: 1.0                   # nozzle plate to paper while printing
+  entry_curve_radius_mm: 30           # the sheet bends up out of the rear tray onto the platen
+  exit_curve_radius_mm: 30            # and down out of the front into the output tray
+  duplex: c-inverter-refeed           # side one prints forward, the sheet turns over in the
+  inverter_radius_mm: 20              # front C-guide and side two prints on the way back
+  feed_direction: y
+  scan_direction: x
+  confidence: assumption
+
+paper_transport:
+  roller_standard: pinch-roller-20mm
+  drive_rollers: 4                    # two shafts: one behind the platen, one in front of it
+  shafts: 2
+  shaft_diameter_mm: 6.0
+  shaft_length_mm: 300
+  pinch_rollers: 4                    # sprung POM or polyurethane wheels opposite the drive rollers
+  entry_sensor: photo-interrupter    # at the tray lip
+  exit_sensor: photo-interrupter      # just past the platen
+  confidence: assumption

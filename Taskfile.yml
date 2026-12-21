@@ -1,0 +1,39 @@
+# Every target is listed by `task --list`.  Run inside `nix develop`.
+version: "3"
+
+vars:
+  PYTHON: python3
+
+tasks:
+  default:
+    deps: [test]
+
+  test:
+    desc: Host-side tests (protocol, tools, software) and the firmware host build when present.
+    cmds:
+      - bash tools/check.sh fast
+
+  test:all:
+    desc: Also build every Solidcraft design and render the review pictures.
+    cmds:
+      - bash tools/check.sh all
+
+  cad:
+    desc: Build all CAD scripts to build/ and write build/cad-report.json.
+    cmds:
+      - "{{.PYTHON}} tools/cad_build.py all"
+
+  render:
+    desc: Render review pictures of the built designs into docs/renders/.
+    cmds:
+      - "{{.PYTHON}} tools/render_check.py all"
+
+  profile:
+    desc: Print a machine profile as merged JSON (default profile, or a name given as arguments).
+    cmds:
+      - "{{.PYTHON}} tools/profile.py show {{.CLI_ARGS}}"
+
+  golden:
+    desc: Regenerate the protocol golden vectors (on purpose only).
+    cmds:
+      - "{{.PYTHON}} protocol/generate_golden.py"

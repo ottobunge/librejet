@@ -1,0 +1,39 @@
+# The printed carriage that carries the HP45 cartridges: the figures its part, its
+# hardware and its assembly share.
+#
+# A cradle is an open slot with a wall on either side; neighbouring cradles share
+# one wall, so the head pitch follows from the cartridge width and nothing else.
+# A cartridge drops in from above, contact end first: its underside comes to rest
+# on the shelf, its contact end stops just short of the bulkhead, and a foam pad
+# in the gap on the spring side presses it against the reference wall.  A screw
+# through the tower behind each slot comes in along the normal of the cartridge's
+# back-top slope and presses on that slope, which drives the cartridge forward
+# against the contacts and down onto the shelf at once.  The tower's back face
+# is flush with the flange's end, so the clamp gap, the nut and that depth fix
+# the screw's length.  The screws are reached from behind the carriage along the
+# scan axis: the chassis leaves a hand's width clear behind the carriage where
+# it is serviced.  The flange beside the cradles carries the linear-bearing
+# blocks of the scan rail; the tops of the slots stay open.
+carriage:
+  cheek_clearance_mm: 0.3       # between the cartridge and a printed face it only rests near
+  spring_gap_mm: 2.0            # on the spring side of each slot, for the foam pad that presses the cartridge against the reference wall
+  wall_mm: 3
+  floor_mm: 3.2                 # the shelf under the cartridge's underside
+  bulkhead_mm: 3                # the wall the cartridge's contact end stops against
+  standoff_mm: 3                # the connector board stands this far off the bulkhead; with the bulkhead it is the room the connector needs
+  pcb_screw_up_mm: [7.5, 50.0]  # the board's two screws, bottom to top, each on the slot's centre line
+  flange_mm: 4                  # the plate that carries the linear-bearing blocks
+  flange_width_mm: 34           # from the outer face of the last wall
+  flange_up_mm: 69              # the flange's underside, up from the cartridge's feet
+  end_margin_mm: 10             # flange beyond the cradle at each end, along the scan axis
+  block_spacing_mm: 40          # linear-bearing blocks, centre to centre along the scan axis
+  clamp_gap_mm: 3.0             # the tower's seat face stands this far off the cartridge's back-top slope, so the screw turns back two turns and more before a cartridge goes in or comes out
+  clamp_tower_width_mm: 15      # across the slot
+  clamp_tower_top_mm: 97.5      # the tower's top, up from the cartridge's feet: a wall above the nut pocket
+  clamp_screw: M5 x 16          # a thumbscrew (DIN 653); its nut drops into a hex pocket in the tower's back face
+  clamp_screw_clearance_mm: 5.5
+  clamp_nut: M5                 # ISO 4032
+  clamp_nut_across_flats_mm: 8.0
+  clamp_nut_thickness_mm: 4.7
+  nut_fit_mm: 0.3               # the hex pocket is this much wider across the flats than its nut
+  confidence: assumption

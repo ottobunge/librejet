@@ -1,0 +1,32 @@
+{
+ "title": "Carriage assembly",
+ "part_number": "LJ-ME-CARR-ASM-01",
+ "notes": [
+  "The printed carriage with one HP45 cartridge per head of the profile, each in its slot, and the connector board per head on the carriage's bulkhead. Built for one head and for four.",
+  "Everything is in the frame of the first cartridge, so this assembly is also the reference that tells the frame and the service station where the nozzles are.",
+  "The build fails if the carriage and a cartridge share volume, if a connector board does, or if two cartridges do."
+ ],
+ "interference_allowed": [["hp45_body", "hp45_nozzle_assembly"]],
+ "see_through": ["carriage"],
+ "commands": [
+  {"command": "component.create", "params": {"name": "carriage_asm", "activate": true}},
+  {"command": "parameters.add", "params": {"name": "W", "expression": "${standards.hp45.envelope.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CLEAR", "expression": "${carriage.cheek_clearance_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "GAP", "expression": "${carriage.spring_gap_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "WALL", "expression": "${carriage.wall_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "N", "expression": "${heads.count}", "unit": "none"}},
+  {"command": "parameters.add", "params": {"name": "PITCH", "expression": "W + 2 * CLEAR + GAP + WALL"}},
+  {"command": "parameters.add", "params": {"name": "Y0", "expression": "-((N - 1) / 2) * PITCH"}},
+  {"command": "component.insert_design", "params": {"path": "$BUILD/parts/motion/carriage.design.json", "name": "carriage"}},
+  {"command": "component.insert_design", "params": {"path": "$BUILD/parts/electronics/hp45-connector-board.design.json", "name": "connector_boards"}},
+  {"repeat": {"count": "${heads.count}", "var": "k", "commands": [
+   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/hp45.design.json", "name": "hp45_${k}", "matrix": [1, 0, 0, "0 mm", 0, 1, 0, "Y0 + ${k} * PITCH", 0, 0, 1, "0 mm"]}}
+  ]}},
+  {"command": "appearance.assign", "params": {"components": ["carriage"], "color": "#c8c8c8"}},
+  {"repeat": {"count": "${heads.count}", "var": "k", "commands": [
+   {"command": "appearance.assign", "params": {"components": ["hp45_${k}"], "color": "${heads.colour_hex[${k}]}"}}
+  ]}},
+  {"command": "inspect.interference", "params": {}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

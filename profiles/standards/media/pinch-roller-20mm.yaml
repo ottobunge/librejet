@@ -1,0 +1,14 @@
+# Paper-feed roller: 20 mm rubber-tired roller on a 6 mm shaft, the kind every
+# sheet printer uses for pickup and registration.
+#
+# NOT YET TIED TO ONE VENDOR PART.  The size is the common one; the CAD and
+# firmware lanes confirm a purchasable roller and the matching pinch wheels.
+outside_diameter_mm: 20.0
+width_mm: 20.0
+shaft_diameter_mm: 6.0
+shaft_flat: D-cut
+tire: rubber
+tire_shore_a: 40
+pinch_wheel_diameter_mm: 12.0        # polyurethane or POM pinch rollers on spring arms
+travel_per_revolution_mm: 62.832     # derived: 20 mm x pi
+confidence: assumption                   # until a purchasable roller is chosen

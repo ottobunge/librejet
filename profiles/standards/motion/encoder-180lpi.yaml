@@ -1,0 +1,17 @@
+# Optical linear encoder strip, 180 lines per inch, A/B quadrature: the scan-axis
+# position feedback.  The same strip and sensor that inkjet printers have used for
+# thirty years, sold as spare parts for DeskJets and single-function inkjets.
+#
+# NOT YET TIED TO ONE VENDOR PART.  The numbers are the common printer grade; the
+# firmware lane confirms a purchasable strip + sensor pair and replaces them.
+lines_per_inch: 180
+period_um: 141.1                      # derived: 25.4 mm / 180
+counts_per_period: 4                 # quadrature edges
+count_um: 35.3                        # derived: period / 4; a 600 dpi dot is 42.3 um, so the
+                                      # dot clock is phase-locked to the encoder, never divided
+strip_length_mm: 300
+strip_width_mm: 8
+output: quadrature-ab                 # open-collector or push-pull, 3.3 V after the pull-ups
+sensor_supply_v: 3.3
+confidence: estimate                    # the common printer grade, read from controller docs
+source: https://ytec3d.com/hp45-controller-v4/

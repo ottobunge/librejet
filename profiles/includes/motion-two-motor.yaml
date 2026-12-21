@@ -1,0 +1,34 @@
+# Two motors, cartesian: the carriage scans along X, the feed rollers drive the sheet along Y.
+#
+# The derived figures are what a firmware configuration needs; the firmware lane
+# recomputes them from the standards rather than trusting the rounded values here.
+kinematics:
+  mode: cartesian
+  scan_axis: x
+  feed_axis: y
+  steps_per_revolution: 200
+  microsteps: 16
+  axes:
+    x:
+      standard: nema17
+      motor_count: 1
+      drive: belt
+      belt_standard: gt2-6mm
+      guide_standard: mgn12
+      travel_mm: 280                  # 216 mm of sheet and 32 mm of over-scan on either side
+      max_speed_mm_s: 500
+      homing: to-end-stop            # one microswitch at the left end
+      confidence: assumption
+    y:
+      standard: nema17
+      motor_count: 1
+      drive: rollers
+      roller_standard: pinch-roller-20mm
+      travel_mm: 380
+      max_speed_mm_s: 150
+      homing: none                   # the sheet is found with the entry sensor
+      confidence: assumption
+  feedback:
+    x: [virtual, encoder-strip]       # virtual: a fixed clock; encoder-strip: locked to the quadrature
+    encoder_standard: encoder-180lpi
+    confidence: assumption

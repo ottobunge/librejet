@@ -1,0 +1,14 @@
+# NEMA 17 stepper: the 1.8 degree, 42 mm frame that every hobby printer uses.
+# Body length differs per motor: the 40 mm body (17HS4401 class) is the reference,
+# and a longer body moves nothing but the shaft end.  Shaft: 5 mm, D-cut.
+frame_mm: 42.3
+body_length_mm: 40.0
+faceplate_hole_pattern_mm: 31.0
+mounting_hole: M3
+pilot_diameter: 22.0
+pilot_height_mm: 2.0
+shaft_diameter: 5.0
+shaft_length_mm: 24.0
+step_angle_deg: 1.8
+confidence: datasheet
+source: https://www.pololu.com/category/114/nema-17-stepper-motors

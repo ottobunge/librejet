@@ -1,0 +1,260 @@
+{
+ "title": "HP45 connector board",
+ "part_number": "LJ-EL-HP45-CONN-01",
+ "notes": [
+  "The mechanical envelope of the board that carries each cartridge's connector: one board per head, screwed to the two bosses on the carriage's bulkhead.",
+  "Frame: the first cartridge's, the same as the carriage's. X runs along the scan axis from the contact end, Y across the paper feed, Z up from the cartridge's feet.",
+  "Only the outline, the two mounting holes and the connector's outline are modelled here; the circuit is designed separately. The connector's envelope stops short of the pad plane by the cheek clearance, because how far its contacts stand proud of its face is not known: the contacts themselves are not modelled.",
+  "On the real board the two holes are slots along X, so the connector can be set to the pads once a cartridge is in the carriage.",
+  "Two M3 x 10 thread-forming screws hold it."
+ ],
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "W",
+    "expression": "${standards.hp45.envelope.width_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "GAP",
+    "expression": "${carriage.spring_gap_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "WALL",
+    "expression": "${carriage.wall_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "CLEAR",
+    "expression": "${carriage.cheek_clearance_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "BULK",
+    "expression": "${carriage.bulkhead_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "STANDOFF",
+    "expression": "${carriage.standoff_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PCB0",
+    "expression": "${carriage.pcb_screw_up_mm[0]} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PCB1",
+    "expression": "${carriage.pcb_screw_up_mm[1]} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "N",
+    "expression": "${heads.count}",
+    "unit": "none"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PADX",
+    "expression": "${standards.hp45.envelope.contact_plane_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "CONN0",
+    "expression": "${standards.hp45.connector.across_mm[0]} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "CONN1",
+    "expression": "${standards.hp45.connector.across_mm[1]} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "CONNUP0",
+    "expression": "${standards.hp45.connector.up_mm[0]} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "CONNUP1",
+    "expression": "${standards.hp45.connector.up_mm[1]} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PCB_T",
+    "expression": "1.6 mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PCB_W",
+    "expression": "20 mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "HOLE",
+    "expression": "3.2 mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PITCH",
+    "expression": "W + 2 * CLEAR + GAP + WALL"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "Y0",
+    "expression": "-((N - 1) / 2) * PITCH"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PLATE",
+    "expression": "${standards.hp45.envelope.contact_plate_face_mm} mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "XD",
+    "expression": "PLATE - CLEAR"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "X0",
+    "expression": "XD - BULK - STANDOFF - PCB_T"
+   }
+  },
+  {
+   "repeat": {
+    "count": "${heads.count}",
+    "var": "k",
+    "commands": [
+     {
+      "command": "solid.box",
+      "params": {
+       "length": "PCB_T",
+       "width": "PCB_W",
+       "height": "PCB1 - PCB0 + 7 mm",
+       "corner": [
+        "X0",
+        "Y0 + ${k} * PITCH - PCB_W / 2",
+        "PCB0 - 3.5 mm"
+       ],
+       "body_name": "board_${k}"
+      }
+     },
+     {
+      "command": "solid.cylinder",
+      "params": {
+       "axis": "X",
+       "diameter": "HOLE",
+       "height": "PCB_T + 2 mm",
+       "base": [
+        "X0 - 1 mm",
+        "Y0 + ${k} * PITCH",
+        "PCB0"
+       ],
+       "operation": "cut",
+       "targets": [
+        "board_${k}"
+       ]
+      }
+     },
+     {
+      "command": "solid.cylinder",
+      "params": {
+       "axis": "X",
+       "diameter": "HOLE",
+       "height": "PCB_T + 2 mm",
+       "base": [
+        "X0 - 1 mm",
+        "Y0 + ${k} * PITCH",
+        "PCB1"
+       ],
+       "operation": "cut",
+       "targets": [
+        "board_${k}"
+       ]
+      }
+     },
+     {
+      "command": "solid.box",
+      "params": {
+       "length": "PADX - CLEAR - XD + BULK + STANDOFF",
+       "width": "CONN1 - CONN0",
+       "height": "CONNUP1 - CONNUP0",
+       "corner": [
+        "XD - BULK - STANDOFF",
+        "Y0 + ${k} * PITCH + CONN0",
+        "CONNUP0"
+       ],
+       "body_name": "connector_${k}"
+      }
+     },
+     {
+      "command": "appearance.assign",
+      "params": {
+       "bodies": [
+        "board_${k}"
+       ],
+       "color": "#1b5e20"
+      }
+     },
+     {
+      "command": "appearance.assign",
+      "params": {
+       "bodies": [
+        "connector_${k}"
+       ],
+       "color": "#111111"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "command": "parameters.list",
+   "params": {}
+  }
+ ]
+}

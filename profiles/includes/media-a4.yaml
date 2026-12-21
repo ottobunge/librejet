@@ -1,0 +1,18 @@
+# A4 cut sheet, the ISO 216 size, in a rear tray and a manual slot.
+media:
+  standard: iso-216
+  size_mm: [210, 297]
+  size_name: A4
+  confidence: datasheet
+  source: https://www.iso.org/standard/6346.html
+  capabilities:
+    max_size_mm: [216, 297]           # A4 and US Letter
+    min_size_mm: [105, 148]           # A6
+    weight_gsm: [60, 200]
+    thickness_mm: [0.06, 0.25]
+    tray_capacity_sheets: 100
+    printable_margin_mm: [5, 5, 5, 5]   # left, top, right, bottom on the front side
+    trays:
+      - {id: 1, name: tray-1, kind: tray}
+      - {id: 2, name: manual, kind: manual}
+    confidence: assumption

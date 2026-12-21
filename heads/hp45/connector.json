@@ -1,0 +1,95 @@
+{
+  "schema": "librejet.head-connector/1",
+  "part": "Molex 52180-H01",
+  "units": "mm",
+  "frame": "the connector maker's drawing: pad centres in the footprint plane, origin at the locating pegs",
+  "provenance": {
+    "transcribed_from": "the footprint 'HP45 SMD connector' that Ytec3D published for its HP45 controller V4 (HP45_connector_20180926.kicad_mod)",
+    "download": "https://ytec3d.com/wp-content/uploads/2018/10/HP45-connector-20180926.zip",
+    "why_not_kept": "the licence of that download is not established, so the footprint file is not redistributed; only the pad positions it records for the connector are, as numbers",
+    "to_do": "check the positions against the Molex 52180-H01 drawing before a PCB is made"
+  },
+  "pad_diameter": 1.3,
+  "pad_extent": {
+    "x": [
+      -6.98,
+      6.98
+    ],
+    "y": [
+      -26.14,
+      -4.3
+    ]
+  },
+  "silk_outline": {
+    "x": [
+      -9.28,
+      9.78
+    ],
+    "y": [
+      -33.35,
+      0.0
+    ]
+  },
+  "pads": [
+    {"pad": 1, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -4.3},
+    {"pad": 2, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -4.3},
+    {"pad": 3, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -4.55},
+    {"pad": 4, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -4.55},
+    {"pad": 5, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -6.35},
+    {"pad": 6, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -6.35},
+    {"pad": 7, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -6.6},
+    {"pad": 8, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -6.6},
+    {"pad": 9, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -8.4},
+    {"pad": 10, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -8.4},
+    {"pad": 11, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -8.65},
+    {"pad": 12, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -8.65},
+    {"pad": 13, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -10.45},
+    {"pad": 14, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -10.45},
+    {"pad": 15, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -10.7},
+    {"pad": 16, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -10.7},
+    {"pad": 17, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -12.5},
+    {"pad": 18, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -12.5},
+    {"pad": 19, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -12.75},
+    {"pad": 20, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -12.75},
+    {"pad": 21, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -14.6},
+    {"pad": 22, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -14.6},
+    {"pad": 23, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -14.8},
+    {"pad": 24, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -14.8},
+    {"pad": 25, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -16.7},
+    {"pad": 26, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -16.7},
+    {"pad": 27, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -16.9},
+    {"pad": 28, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -16.9},
+    {"pad": 29, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -18.9},
+    {"pad": 30, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -18.9},
+    {"pad": 31, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -19.1},
+    {"pad": 32, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -19.1},
+    {"pad": 33, "shape": "circle", "size": [1.3, 1.3], "x": 3.38, "y": -19.3},
+    {"pad": 34, "shape": "circle", "size": [1.3, 1.3], "x": -3.38, "y": -19.3},
+    {"pad": 35, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -21.18},
+    {"pad": 36, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -21.18},
+    {"pad": 37, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -21.38},
+    {"pad": 38, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -21.38},
+    {"pad": 39, "shape": "circle", "size": [1.3, 1.3], "x": 3.38, "y": -21.38},
+    {"pad": 40, "shape": "circle", "size": [1.3, 1.3], "x": -3.38, "y": -21.58},
+    {"pad": 41, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -23.46},
+    {"pad": 42, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -23.46},
+    {"pad": 43, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -23.66},
+    {"pad": 44, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -23.66},
+    {"pad": 45, "shape": "circle", "size": [1.3, 1.3], "x": 3.38, "y": -23.66},
+    {"pad": 46, "shape": "circle", "size": [1.3, 1.3], "x": -3.38, "y": -23.86},
+    {"pad": 47, "shape": "circle", "size": [1.3, 1.3], "x": 6.98, "y": -25.74},
+    {"pad": 48, "shape": "circle", "size": [1.3, 1.3], "x": -6.98, "y": -25.74},
+    {"pad": 49, "shape": "circle", "size": [1.3, 1.3], "x": 5.18, "y": -25.94},
+    {"pad": 50, "shape": "circle", "size": [1.3, 1.3], "x": -5.18, "y": -25.94},
+    {"pad": 51, "shape": "circle", "size": [1.3, 1.3], "x": 3.38, "y": -25.94},
+    {"pad": 52, "shape": "circle", "size": [1.3, 1.3], "x": -3.38, "y": -26.14}
+  ],
+  "locating_holes": [
+    {"drill": [1.5, 1.5], "shape": "oval", "size": [1.5, 1.5], "x": 7.3, "y": -31.8},
+    {"drill": [2.0, 1.5], "shape": "oval", "size": [2.0, 1.5], "x": -6.8, "y": -31.8},
+    {"drill": [2.8, 2.8], "shape": "circle", "size": [2.8, 2.8], "x": 0.0, "y": -22.8},
+    {"drill": [3.8, 3.8], "shape": "circle", "size": [3.8, 3.8], "x": 0.0, "y": -14.35},
+    {"drill": [2.8, 2.8], "shape": "circle", "size": [2.8, 2.8], "x": 0.0, "y": -9.3},
+    {"drill": [1.5, 2.0], "shape": "oval", "size": [1.5, 2.0], "x": 6.1, "y": -1.4}
+  ]
+}

@@ -1,0 +1,17 @@
+# Raspberry Pi Pico: the motion and protocol controller (RP2040).
+board_size_mm: [21.0, 51.0]
+pins: 40
+gpio_exposed: 26
+logic_v: 3.3
+supply_v_range: [1.8, 5.5]        # VSYS
+clock_hz: 125000000
+cores: 2                          # Cortex-M0+
+sram_kib: 264
+flash_mib: 2
+usb: device-1.1                    # USB 1.1 device: the host link
+pio_state_machines: 8
+hardware_spi: 2
+hardware_i2c: 2
+hardware_uart: 2
+confidence: datasheet
+source: https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf

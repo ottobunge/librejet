@@ -1,0 +1,39 @@
+# LibreJet A4 mono: one HP45 head, black ink only.
+machine:
+  name: librejet-a4-mono
+  variant: mono
+  family: librejet
+  kind: inkjet
+  model: librejet-ref
+  resolution_dpi: [600, 600]
+  confidence: assumption
+
+heads:
+  standard: hp45
+  count: 1
+  inks: [K]
+  colour_hex: ["#000000"]   # display colour of each head, in the order of inks
+  spacing_mm: 0                    # one head: the colour plane is registered by the scan
+  colors:
+    - [K]
+  scan_mm_s: [200, 500]            # carriage speed range while printing
+  confidence: assumption
+
+includes:
+  - frame-a4-flat
+  - media-a4
+  - electronics-pico
+  - motion-two-motor
+  - carriage-hp45
+
+standards:
+  - hp45
+  - nema17
+  - mgn12
+  - gt2-6mm
+  - tr8-lead-screw
+  - extrusion-2020
+  - rp2040-pico
+  - stepstick
+  - encoder-180lpi
+  - pinch-roller-20mm

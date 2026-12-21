@@ -1,0 +1,45 @@
+# LibreJet A4 CMYK: four HP45 heads side by side, cyan, magenta, yellow and black.
+#
+# The heads sit in one carriage, each with its own service station.  A printed line
+# passes under the four heads in turn, so colour registration depends on the feed
+# stepping the same distance between heads.  The carriage's head pitch is an
+# ASSUMPTION until the CAD build fixes it and the firmware sets the offset.
+machine:
+  name: librejet-a4-cmyk
+  variant: cmyk
+  family: librejet
+  kind: inkjet
+  model: librejet-ref
+  resolution_dpi: [600, 600]
+  confidence: assumption
+
+heads:
+  standard: hp45
+  count: 4
+  inks: [C, M, Y, K]
+  colour_hex: ["#00b7eb", "#ec008c", "#fff200", "#000000"]   # display colour of each head, in the order of inks
+  spacing_mm: 0                    # ASSUMPTION: the CAD build sets the real pitch
+  colors:
+    - [K]
+    - [K, C, M, Y]
+  scan_mm_s: [200, 500]            # carriage speed range while printing
+  confidence: assumption
+
+includes:
+  - frame-a4-flat
+  - media-a4
+  - electronics-pico
+  - motion-two-motor
+  - carriage-hp45
+
+standards:
+  - hp45
+  - nema17
+  - mgn12
+  - gt2-6mm
+  - tr8-lead-screw
+  - extrusion-2020
+  - rp2040-pico
+  - stepstick
+  - encoder-180lpi
+  - pinch-roller-20mm
