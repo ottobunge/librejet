@@ -13,7 +13,13 @@ python3 -m librejet print PAGE.pbm --profile librejet-a4-mono --dry-run
 
 The page is a binary PBM (P4) or a binary PGM (P5, thresholded) of the size the
 machine prints: 4961 by 7016 pixels for A4 at 600 dpi.  The size comes from the
-machine profile, never from the file.
+machine profile, never from the file, and a file of another size is refused
+rather than scaled or padded.
+
+What a job carries is checked against the machine before anything is framed.
+`--tray` must be 0, which leaves the choice to the printer, or a tray of the
+profile.  `--job-id` must fit the protocol's 32 bits.  `--swath-rows` cannot
+exceed the rows the head fires in one pass; the default is the head's own.
 
 | Module | What it does |
 |---|---|

@@ -157,3 +157,28 @@ def test_the_height_of_a_swath_can_be_given(mono, tmp_path):
     job = build_job(mono, {"K": a_page(mono, tmp_path)}, swath_rows=100)
     frames = list(lpw1.iter_frames(job.stream()))
     assert [frame.name for frame in frames].count("SWATH") == 71  # 7016 rows in swaths of 100
+
+
+def test_a_swath_taller_than_the_head_is_refused(mono, tmp_path):
+    page = a_page(mono, tmp_path)
+    with pytest.raises(ValueError, match="swath"):
+        build_job(mono, {"K": page}, swath_rows=mono.swath_rows + 1)
+    with pytest.raises(ValueError, match="swath"):
+        build_job(mono, {"K": page}, swath_rows=0)
+
+
+def test_a_job_id_outside_the_protocol_range_is_refused(mono, tmp_path):
+    page = a_page(mono, tmp_path)
+    for job_id in (-1, 1 << 32):
+        with pytest.raises(ValueError, match="job id"):
+            build_job(mono, {"K": page}, job_id=job_id)
+    assert build_job(mono, {"K": page}, job_id=0xFFFFFFFF).job_id == 0xFFFFFFFF
+
+
+def test_a_tray_the_machine_has_not_is_refused(mono, tmp_path):
+    page = a_page(mono, tmp_path)
+    assert mono.trays == (1, 2)
+    with pytest.raises(ValueError, match="trays"):
+        build_job(mono, {"K": page}, tray=3)
+    for tray in (0, *mono.trays):  # 0 leaves the choice to the printer
+        assert build_job(mono, {"K": page}, tray=tray).tray == tray

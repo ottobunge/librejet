@@ -106,7 +106,7 @@ A type value outside these twelve is not refused by `encode` or by the readers; 
 
 ## Payloads
 
-Seven field tables cover eleven frame types (lpw1.py:114-151): five types share one table, and SWATH, ERROR and DEBUG carry bytes after their fixed fields. HELLO has no field table; it carries a document (lpw1.py:377-392). Offsets in the tables below count from the first byte of the payload. `encode_body` sends 0 for a field the caller leaves out (lpw1.py:284-286), and `decode_body` refuses a fixed part of the wrong size (lpw1.py:289-293).
+The reference codec has seven field tables, and they cover eleven frame types (lpw1.py:114-151): five types share one table, and SWATH, ERROR and DEBUG carry bytes after their fixed fields. HELLO has no field table there; it carries a document (lpw1.py:377-392). The tables below are eight: the codec's seven and one for the way HELLO's document is framed. Offsets in the tables below count from the first byte of the payload. `encode_body` sends 0 for a field the caller leaves out (lpw1.py:284-286), and `decode_body` refuses a fixed part of the wrong size (lpw1.py:289-293).
 
 ### HELLO
 
@@ -468,7 +468,7 @@ The golden vectors are four recorded conversations and one empty recording, in `
 
 SWATH data in the vectors is random bytes from one fixed seed (generate_golden.py:56, 86), so it shows the frame layout and not an image.
 
-Every frame of every vector appears below as hex. Frames up to 64 bytes long are shown whole, the hex as well as the table. Of the longer ones, the HELLO with the document and the SWATH frames, the hex shows the first 32 bytes, and the table lists the first 16 bytes of the document or of the data and stops there, before the checksum. Each frame has either a table of its fields or the hex alone. The first frame of each kind has the table, and so has every later frame whose other fields differ from an annotated frame of its kind; a frame that differs in job_id, page_no or row only (and, for a SWATH, in its data) is given as hex alone.
+Every frame of every vector appears below as hex. Frames up to 64 bytes long are shown whole: the hex always, and a table of their fields where the frame is not one already tabulated. Of the longer ones, the HELLO with the document and the SWATH frames, the hex shows the first 32 bytes, and the table lists the first 16 bytes of the document or of the data and stops there, before the checksum. Each frame has either a table of its fields or the hex alone. The first frame of each kind has the table, and so has every later frame whose other fields differ from an annotated frame of its kind; a frame that differs in job_id, page_no or row only (and, for a SWATH, in its data) is given as hex alone.
 
 ### hello
 

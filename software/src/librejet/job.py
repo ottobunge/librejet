@@ -61,11 +61,19 @@ def build_job(
     """Build the job for one page.
 
     `planes` holds the colour planes of the page by ink; they are packed in the
-    order of the protocol's plane set.  They must be the size of the machine's
-    page: the host does not scale a page, it prints the page it is given.
+    order of the protocol's plane set.  They must be exactly the size of the
+    machine's page: the host does not scale a page, and it does not place a
+    smaller one either, so a page of any other size is refused here.
     """
     if not planes:
         raise ValueError("a job needs at least one plane")
+    if not 0 <= job_id <= 0xFFFFFFFF:
+        raise ValueError(f"the job id {job_id} is outside 0 to 4294967295")
+    if tray != 0 and tray not in machine.trays:
+        raise ValueError(
+            f"{machine.name} takes the trays {list(machine.trays)}, and 0 to leave "
+            f"the choice to the printer, not {tray}"
+        )
     plane_set = machine.plane_set(planes)
     order = machine.plane_order(plane_set)
     missing = [ink for ink in order if ink not in planes]
@@ -82,8 +90,11 @@ def build_job(
         )
     if swath_rows is None:
         swath_rows = machine.swath_rows
-    if swath_rows <= 0:
-        raise ValueError(f"a swath of {swath_rows} rows is empty")
+    if not 1 <= swath_rows <= machine.swath_rows:
+        raise ValueError(
+            f"a swath of {swath_rows} rows is not one the head prints: "
+            f"it fires 1 to {machine.swath_rows} rows in a pass"
+        )
 
     frames: list[bytes] = []
     frames.append(lpw1.encode(lpw1.T_JOB_START, lpw1.encode_body(lpw1.T_JOB_START, job_id=job_id)))

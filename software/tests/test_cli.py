@@ -135,3 +135,19 @@ def test_the_command_line_refuses_a_file_that_is_not_a_raster(tmp_path):
     done = run("print", str(path), "--profile", "librejet-a4-mono", "--dry-run")
     assert done.returncode == 1
     assert "P4" in done.stderr
+
+
+def test_the_command_line_refuses_a_tray_the_machine_has_not(tmp_path):
+    page = pages.blank_page(tmp_path / "page.pbm", 4961, 7016)
+    done = run("print", str(page), "--profile", "librejet-a4-mono", "--tray", "5", "--dry-run")
+    assert done.returncode == 1
+    assert done.stderr.startswith("librejet: ")
+    assert "Traceback" not in done.stderr
+
+
+def test_the_command_line_refuses_a_job_id_outside_the_protocol_range(tmp_path):
+    page = pages.blank_page(tmp_path / "page.pbm", 4961, 7016)
+    done = run("print", str(page), "--profile", "librejet-a4-mono", "--job-id", "-1", "--dry-run")
+    assert done.returncode == 1
+    assert done.stderr.startswith("librejet: ")
+    assert "Traceback" not in done.stderr

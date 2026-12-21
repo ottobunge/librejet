@@ -99,7 +99,8 @@ CLI is not found.
 | `protocol/` | LPW-1 reference encoder and decoder, golden vectors, tests |
 | `tools/` | Profile loader, CAD build, render and check tools, and their tests |
 | `docs/` | Roadmap and review renders |
-| `software/`, `firmware/` | Host software and firmware (not written yet) |
+| `software/` | The host software: a page raster to an LPW-1 job ([software/README.md](software/README.md)) |
+| `firmware/` | The firmware (not written yet) |
 
 ## Licence
 

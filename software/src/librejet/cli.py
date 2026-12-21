@@ -41,7 +41,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="print the frames instead of writing them"
     )
     printer.add_argument("--job-id", type=int, default=1, help="the number of the job")
-    printer.add_argument("--tray", type=int, default=1, help="the tray the sheet comes from")
+    printer.add_argument(
+        "--tray",
+        type=int,
+        default=1,
+        help="the tray the sheet comes from: 0 leaves the choice to the printer",
+    )
     printer.add_argument(
         "--side",
         choices=("front", "back"),
