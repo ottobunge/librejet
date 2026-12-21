@@ -11,6 +11,8 @@ silently:
   comment is parsed and checked against lpw1: frame types, error codes,
   states, constants, the frame header, payload layouts, byte-by-byte frame
   annotations and the golden conversations;
+* the capabilities document the document quotes must be the one the hello
+  vector carries;
 * ``## Open questions`` must be the last section of the document.
 
 A statement that no marker covers is not checked: the markers are the
@@ -23,6 +25,7 @@ Run: task test
 from __future__ import annotations
 
 import functools
+import json
 import re
 import struct
 import sys
@@ -39,6 +42,7 @@ GOLDEN = HERE.parent / "golden"
 
 MARKER = re.compile(r"<!--\s*doc-check:\s*(.*?)\s*-->")
 QUOTED = re.compile(r"`([^`]*)`")
+JSON_BLOCK = re.compile(r"```json\n(.*?)```", re.S)
 CAPITALS = re.compile(r"(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*[A-Z0-9](?![A-Za-z0-9_])")
 PAIR = re.compile(r"(\w+)=(\d+)")
 SEPARATOR = re.compile(r"-+:?")
@@ -87,6 +91,7 @@ CHECKS = (
     "coverage",
     "annotations",
     "conversations",
+    "capabilities",
 )
 
 
@@ -680,6 +685,30 @@ def check_conversations(blocks: list, out: list[str]) -> None:
                 out.append(f"{place} states {row[4]!r}, lpw1 decodes {expected_fields(frame)}")
 
 
+def golden_capabilities() -> dict:
+    """The printer's capabilities document, as the hello vector carries it."""
+    answers = [frame for _, frame, _ in frames_of("hello.hex") if frame.payload]
+    if not answers:
+        raise AssertionError("hello.hex carries no capabilities document")
+    return p.decode_hello(answers[0].payload)
+
+
+def check_capabilities(text: str, out: list[str]) -> None:
+    """The capabilities document the document quotes must be the golden one."""
+    found = JSON_BLOCK.search(text)
+    if not found:
+        out.append("the document quotes no capabilities document")
+        return
+    try:
+        stated = json.loads(found.group(1))
+    except ValueError as exc:
+        out.append(f"the capabilities document is not valid JSON: {exc}")
+        return
+    real = golden_capabilities()
+    if stated != real:
+        out.append(f"the capabilities document differs from the hello vector: {stated} != {real}")
+
+
 @functools.lru_cache(maxsize=16)
 def check(text: str) -> dict[str, list[str]]:
     """Every disagreement between one document and lpw1, grouped by check name."""
@@ -697,6 +726,7 @@ def check(text: str) -> dict[str, list[str]]:
     check_coverage(check_hex(blocks, found["hex"]), found["coverage"])
     check_annotations(blocks, found["annotations"])
     check_conversations(blocks, found["conversations"])
+    check_capabilities(text, found["capabilities"])
     return found
 
 
@@ -756,6 +786,10 @@ def test_frame_annotations_match_lpw1():
 
 def test_conversations_match_the_golden_vectors():
     assert problems()["conversations"] == []
+
+
+def test_the_capabilities_document_is_the_one_the_hello_vector_carries():
+    assert problems()["capabilities"] == []
 
 
 def test_the_crc_is_the_crc_32_the_document_describes():
@@ -850,3 +884,7 @@ def test_guard_sees_a_wrong_conversation_field():
 
 def test_guard_sees_open_questions_that_are_not_last():
     assert check(document() + "\n## Appendix\n")["section"]
+
+
+def test_guard_sees_a_wrong_capability():
+    assert check(damaged('"model": "librejet-ref"', '"model": "librejet-XXX"'))["capabilities"]
