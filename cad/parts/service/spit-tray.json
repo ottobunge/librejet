@@ -1,0 +1,39 @@
+{
+ "title": "Spit tray",
+ "part_number": "LJ-ME-SPIT-TRAY-01",
+ "notes": [
+  "One of the spit trays of the service station: an open box that stands on the station's plate in front of a docking cap, between the cap and the blade, and catches what the blade wipes off that head's nozzle plate.",
+  "It is sized to the blade and to the head that passes over it. With the carrier lowered for wiping, the blade's edge runs 0.6 mm above the rim, and the rim stands 0.5 mm under the level of the cartridge's feet. Its side walls stand 0.3 mm inside the carrier's rails, so nothing of the carrier passes over it, and it stands 0.3 mm off the carrier's frame behind it and off the spine that holds the blade in front, which rise and fall beside it.",
+  "It is in the frame of the head whose cap stands behind it, with the carriage parked: the origin is the middle of the nozzle plate's outline, x along the scan axis from the platen toward the rest of the station, y across it, z up from the cartridge's feet level. The tray stands on the station's plate, whose top is at z -8.6."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "PLATE_A", "expression": "${standards.hp45.envelope.nozzle_plate_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_L", "expression": "${standards.hp45.envelope.nozzle_plate_mm[1]} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate_front_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_Z", "expression": "${service.nozzle_plate_under_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_TOP", "expression": "${service.plate_top_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CLEAR", "expression": "${service.clear_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "OVER", "expression": "${service.cap_overhang_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "EDGE", "expression": "${service.cap_edge_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "FIT", "expression": "${service.frame_fit_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "MEMBER", "expression": "${service.frame_member_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SPINE_F", "expression": "${service.spine_front_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "GAPX", "expression": "${service.tray_side_gap_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "T_EDGE", "expression": "${service.tray_edge_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "TW", "expression": "${service.tray_wall_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "FLOOR", "expression": "${service.tray_floor_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CAP_X", "expression": "PLATE_F + PLATE_L / 2"}},
+  {"command": "parameters.add", "params": {"name": "X0", "expression": "SPINE_F - CAP_X + GAPX"}},
+  {"command": "parameters.add", "params": {"name": "X1", "expression": "-(PLATE_L / 2 + OVER + FIT + MEMBER) - GAPX"}},
+  {"command": "parameters.add", "params": {"name": "HALF_W", "expression": "PLATE_A / 2 - EDGE - T_EDGE"}},
+  {"command": "parameters.add", "params": {"name": "RIM", "expression": "-CLEAR"}},
+  {"command": "parameters.add", "params": {"name": "BLADE_EDGE", "expression": "PLATE_Z"}},
+
+  {"command": "solid.box", "params": {"length": "X1 - X0", "width": "2 * HALF_W", "height": "RIM - PLATE_TOP", "corner": ["X0", "-HALF_W", "PLATE_TOP"], "body_name": "tray"}},
+  {"command": "solid.box", "params": {"length": "X1 - X0 - 2 * TW", "width": "2 * (HALF_W - TW)", "height": "RIM - PLATE_TOP - FLOOR + 1 mm", "corner": ["X0 + TW", "-HALF_W + TW", "PLATE_TOP + FLOOR"], "operation": "cut", "targets": ["tray"]}},
+
+  {"command": "body.rename", "params": {"body": "tray", "name": "spit_tray"}},
+  {"command": "appearance.assign", "params": {"bodies": ["spit_tray"], "color": "#d8d8d8"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

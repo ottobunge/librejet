@@ -1,0 +1,53 @@
+# TowerPro MG90S mini servo: the actuator of the service station's lifting carrier.
+#
+# Its envelope is the case, the two mounting ears and the output boss from the maker's table,
+# the shaft and the spline from catalogues that reproduce the maker's drawing, and the single
+# arm horn with its linkage pin, which is the part that ships with the servo. The envelope is
+# built at cad/vendor/mg90s-servo.json, in its own frame: the output shaft's axis is the origin,
+# z runs up it from the case's bottom face, and x runs along the case toward the shaft's end.
+case:
+  length_mm: 22.8           # table B
+  width_mm: 12.4            # table D
+  height_mm: 28.4           # table C, bottom face to the top of the cover
+  confidence: datasheet
+  source: https://towerpro.com.tw/product/mg90s/
+shaft:
+  offset_from_centre_mm: 5.3   # toward the shaft's end of the case, which is 6.1 mm from it
+  confidence: estimate       # scaled from the maker's drawing; the table does not dimension it
+  source: https://ink.parts/servo/MG90S
+ears:
+  span_mm: 32.1             # table E, over the two ears
+  underside_mm: 18.5        # table F, the ears' underside above the case's bottom face
+  confidence: datasheet
+  source: https://towerpro.com.tw/product/mg90s/
+ear_detail:
+  thickness_mm: 1.8
+  hole_pitch_mm: 27.0       # the two mounting holes, centre to centre
+  hole_diameter_mm: 2.0
+  # the line of the two holes crosses the shaft's axis: on the maker's drawing the holes and
+  # the shaft share a centre line across the case, read to within a pixel of the image
+  hole_offset_from_shaft_mm: 0.0
+  confidence: estimate      # from the maker's drawing as catalogues reproduce it
+  source: https://ink.parts/servo/MG90S
+output:
+  boss_diameter_mm: 9.12
+  boss_height_mm: 1.3       # above the cover
+  spline_diameter_mm: 4.8
+  spline_teeth: 21
+  spline_top_mm: 32.5       # above the case's bottom face
+  confidence: estimate      # from the maker's drawing as catalogues reproduce it
+  source: https://ink.parts/servo/MG90S
+horn:
+  hub_diameter_mm: 5.5
+  hub_height_mm: 3.6
+  arm_length_mm: 8.0        # shaft axis to the linkage pin
+  arm_width_mm: 4.0
+  arm_thickness_mm: 1.8
+  pin_diameter_mm: 1.2
+  pin_height_mm: 2.6        # above the arm
+  screw_head_diameter_mm: 3.6
+  screw_head_height_mm: 1.8
+  confidence: assumption    # the single arm horn that ships with the servo; no drawing was found
+ear_length:
+  along_case_mm: 11.4       # the flange reaches from the shaft's end back to the case's middle
+  confidence: assumption

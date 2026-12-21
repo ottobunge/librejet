@@ -1,0 +1,37 @@
+{
+ "title": "Docking cap",
+ "part_number": "LJ-ME-DOCK-CAP-01",
+ "notes": [
+  "One of the docking caps of the service station: a shallow cup that shuts a parked head's nozzle plate off from the air, so the nozzles do not dry out. A ring of foam tape on its rim makes the seal; the ring is cad/vendor/seal-ring.json and this part carries it.",
+  "It hangs in the lifting carrier's frame, set in from above: its neck passes through the frame's opening and the lip at its top rests on the frame's top, so the carrier raises and lowers it with the blade. Raised, the rim stands 1 mm under the plate, the foam's closed thickness; lowered, the head can travel over it to be wiped.",
+  "It is in the frame of the head it caps, with the carriage parked: the origin is the middle of the nozzle plate's outline, x along the scan axis from the platen toward the rest of the station, y across it, z up from the cartridge's feet level. The plate's underside is at z 0.1.",
+  "Its outer faces stand 0.6 mm inside the plate's outline across, where the cartridge's feet are level with the plate, and 0.2 mm beyond it at both ends along the scan axis. Its cup is sized to the seal ring, which sits on the rim, and its floor stands 1.9 below the rim, clear of anything that hangs under the plate."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "PLATE_A", "expression": "${standards.hp45.envelope.nozzle_plate_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_L", "expression": "${standards.hp45.envelope.nozzle_plate_mm[1]} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_Z", "expression": "${service.nozzle_plate_under_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "EDGE", "expression": "${service.cap_edge_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "OVER", "expression": "${service.cap_overhang_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CLOSED", "expression": "${standards.seal-strip.closed_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "DEPTH", "expression": "${service.cap_depth_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "LIP", "expression": "${service.cap_lip_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "LIP_T", "expression": "${service.cap_lip_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SL", "expression": "${service.seal_length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SWD", "expression": "${service.seal_width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SSW", "expression": "${standards.seal-strip.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "F_BOT", "expression": "${service.frame_bottom_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "F_T", "expression": "${service.frame_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HALF_L", "expression": "PLATE_L / 2 + OVER"}},
+  {"command": "parameters.add", "params": {"name": "HALF_W", "expression": "PLATE_A / 2 - EDGE"}},
+  {"command": "parameters.add", "params": {"name": "RIM", "expression": "PLATE_Z - CLOSED"}},
+
+  {"command": "solid.box", "params": {"length": "2 * HALF_L", "width": "2 * HALF_W", "height": "RIM - F_BOT", "corner": ["-HALF_L", "-HALF_W", "F_BOT"], "body_name": "cap"}},
+  {"command": "solid.box", "params": {"length": "2 * HALF_L + 2 * LIP", "width": "2 * HALF_W + 2 * LIP", "height": "LIP_T", "corner": ["-HALF_L - LIP", "-HALF_W - LIP", "F_BOT + F_T"], "operation": "join", "targets": ["cap"]}},
+  {"command": "solid.box", "params": {"length": "SL - SSW", "width": "SWD - SSW", "height": "DEPTH + 1 mm", "corner": ["-(SL - SSW) / 2", "-(SWD - SSW) / 2", "RIM - DEPTH"], "operation": "cut", "targets": ["cap"]}},
+
+  {"command": "body.rename", "params": {"body": "cap", "name": "docking_cap"}},
+  {"command": "appearance.assign", "params": {"bodies": ["docking_cap"], "color": "#d8d8d8"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

@@ -1,0 +1,142 @@
+# Service station of both machines: the park position of the carriage, at one end of the scan
+# axis and outside the platen, where each head is capped, wiped and spat.
+#
+# Frame, with the carriage parked: x runs along the scan axis, from the platen toward the rest
+# of the station, measured in the docked cartridge's own frame, whose origin is the middle of
+# the cartridge's contact end at the level of its feet. The nozzle plate of a docked head runs
+# from x 0.2 (nozzle_plate_front_mm) to 18.8 (front_mm, front_mm + its length). The station's
+# own parts keep that x and z and count y from the outer head's centre line, so the figures
+# below are offsets from the head they belong to.
+#
+# What moves: the carriage leaves the dock toward the platen and comes back. Each pass takes the
+# nozzle plate over that head's spit tray, then over the blade, which stands between the tray
+# and the platen, so one round trip wipes the plate twice. The lifting carrier, which carries
+# the caps and the blade, is drawn capped: raised 1 mm (lift_mm), each cap's seal on its nozzle
+# plate. Lowered, the caps are 1 mm under the plates and the head travels over them; the blade's
+# edge comes down to the level of the plates' underside.
+#
+# Every figure here is a first layout. Nothing of the chassis is modelled yet, so the station
+# body has to stand clear of whatever the chassis puts there, and the chassis has to leave the
+# docked nozzle plate 21 mm off the platen (plate_front_mm) for the blade to pass between.
+service:
+  # what passes under a docked or moving head clears the lowest face of the cartridge, its feet,
+  # by this much: the spine of the carrier and the rims of the trays when the carrier is lowered
+  clear_mm: 0.5
+  # how far the carrier rises from the wiping position to the capped one
+  lift_mm: 1.0
+  # where the docked nozzle plate sits: 0.2 in front of the cartridge's contact end, its
+  # underside 0.1 above the level of the feet
+  nozzle_plate_front_mm: 0.2
+  nozzle_plate_under_mm: 0.1
+
+  # station body: one plate under the docked carriage, on the chassis, carrying the servo and
+  # the two pins the lifting carrier rides on. Its top stands 8.6 under the feet level, clear of
+  # the nozzle assembly, which is the lowest part of the cartridge.
+  plate_top_mm: -8.6
+  plate_thickness_mm: 4.0
+  # the plate runs from 2.5 in front of the carrier's spine to 13.9 behind the servo's case
+  plate_front_mm: -21.0
+  plate_back_mm: 40.0
+  # how far the plate reaches inboard past the last head, and past the servo's outer ear
+  plate_inboard_mm: 22.0
+  plate_beyond_ear_mm: 3.0
+  # four mounting holes: two behind the servo, two in front, 5 in from the plate's edges
+  mount_x_mm: 35.0
+  mount_front_x_mm: -17.5
+  mount_edge_mm: 5.0
+  mount_diameter_mm: 4.5
+  # the two pins the carrier's towers slide on, one outboard of the outer wall at each end of
+  # the row of heads, standing 10.6 above the plate: level with the towers' tops when the
+  # carrier is down (tower_top 3.0 less the lift 1.0, above a plate 8.6 under the feet), so
+  # each pin runs through its tower the whole way up
+  pin_diameter_mm: 4.0
+  pin_top_mm: 10.6
+  pin_fit_mm: 0.2
+
+  # the servo that lifts the carrier: an MG90S, standing on its ears in a shelf under the
+  # plate, outboard of the first head with its shaft 20 from the nozzle plate's middle and its
+  # arm swinging toward the station's back. From the wiping position to the capped one the arm
+  # swings this far and its pin travels 4 along x under the carrier's tab, lifting it 1. The
+  # tab starts 0.5 outside the horn's hub and the pin stays under it the whole way.
+  servo_x_mm: 20.0
+  servo_offset_mm: 30.0
+  servo_swing_deg: 30.0
+  # the opening in the plate and the shelf, this much larger all round than the servo's case
+  servo_fit_mm: 1.2
+  shelf_thickness_mm: 2.0
+  # the shelf reaches this far past the opening at both ends
+  shelf_end_mm: 4.0
+  # a web joins the shelf to the plate at each end of the opening
+  web_thickness_mm: 2.5
+  # a pilot hole in the shelf under each of the servo's ear holes, for the screw that holds it.
+  # The ear holes stand in line with the shaft's axis, as the MG90S standard records
+  servo_pilot_diameter_mm: 1.6
+
+  # lifting carrier: a frame round each cap, a spine across all the heads that holds the blade,
+  # two towers on the pins and a tab that the servo's pin pushes up. It is drawn capped.
+  frame_bottom_mm: -5.1
+  frame_thickness_mm: 1.6
+  frame_member_mm: 1.0
+  frame_fit_mm: 0.2
+  # the back face of the spine, toward the caps, 13.5 in front of the cartridge's contact end
+  # and 12.3 in front of the carrier's frame, which leaves the tray its room
+  spine_front_mm: -13.5
+  spine_thickness_mm: 5.0
+  # the spine stands this far beyond the blade at each end
+  spine_over_blade_mm: 0.2
+  # the wall of the spine in front of the blade
+  spine_jaw_mm: 0.6
+  # the blade stands this much proud of the spine when wiped: the spine's top is 0.5 under the
+  # feet when the carrier is lowered, and the blade's edge is at the plate's underside
+  blade_fit_mm: 0.1
+  # a grub screw through the back of the spine, under each head, clamps the blade; its axis
+  # sits this far under the spine's top
+  grub_diameter_mm: 2.8
+  grub_drop_mm: 1.75
+  # side rails join each frame to the spine past the tray
+  rail_overlap_mm: 0.6
+  tower_width_mm: 5.0
+  tower_top_mm: 3.0
+  # the gap between a tower and the outer wall of the carriage beside it. The wall on the
+  # servo's side is the reference wall of the first cradle; the one at the other end is a
+  # spring-side wall, 2 further out, so the two towers do not stand symmetrically
+  tower_gap_mm: 0.5
+  # the tab: a cantilever off the outer frame of the carrier, out past the carriage's wall,
+  # whose underside is a ramp that the servo's pin runs on. Its top is 0.8 under the feet
+  # level, so it passes under the cartridge. It is this thick where the pin lifts it when the
+  # carrier is capped, and thins by the lift toward its tip.
+  tab_top_mm: -0.8
+  tab_thickness_mm: 2.6
+  # the ramp stands this far off the top of the pin in the capped position, so the two do not
+  # touch in the drawing, and it starts this far beyond the pin's centre at either end of its
+  # travel
+  tab_clear_mm: 0.05
+  tab_margin_mm: 1.0
+  # the tab joins the frame's outer member by a riser, overlapping it this much
+  tab_join_mm: 0.5
+
+  # docking caps, one per head: a cup under the nozzle plate that the carrier raises and lowers
+  # and that shuts the plate off from the air when the carriage is parked. Its faces stand this
+  # far inside the plate's outline across, where the cartridge's feet are level with the plate,
+  # and this far beyond it at both ends along the scan axis.
+  cap_edge_mm: 0.6
+  cap_overhang_mm: 0.2
+  cap_depth_mm: 1.9
+  cap_lip_mm: 0.5
+  cap_lip_thickness_mm: 0.5
+  # the seal: a ring of the seal strip standard on the cap's rim, clear of the nozzles. The two
+  # nozzle rows are 4.1 apart; that they are centred on the plate is an assumption, so the
+  # ring's ends stand 1.95 beyond the rows, and its inner faces 0.92 outside the outer nozzles.
+  seal_length_mm: 8.0
+  seal_width_mm: 15.5
+
+  # spit trays, one per head: open boxes on the station's plate between each cap and the blade.
+  # With the carrier lowered, the blade's edge runs 0.6 above a tray's rim. The rim and the
+  # spine's top are both 0.5 under the feet level, and the blade stands 0.6 proud of the spine.
+  tray_wall_mm: 1.2
+  tray_floor_mm: 1.5
+  # the tray stands this far off the carrier's rails, frame and spine, which rise and fall
+  # beside it, and its side walls stand this far inside the cap's outline
+  tray_side_gap_mm: 0.3
+  tray_edge_mm: 0.8
+  confidence: assumption

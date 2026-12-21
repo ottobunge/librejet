@@ -1,0 +1,23 @@
+{
+ "title": "Wiper blade, polyurethane sheet cut to the station's width",
+ "notes": [
+  "The strip the wiper carrier drags across the nozzle plates: one blade for the whole station, as wide as the heads it wipes. No supplier is chosen, so its section is the wiper blade standard's; its width is that standard's width for the outer head plus one head pitch for each further head, which leaves it 0.4 mm short of the cartridge's feet rails on each side.",
+  "It is in its own frame: the origin is at the middle of its bottom edge on its front face, x through its thickness, y along its width, z up its height. The carrier's spine holds the lower 2.4 mm, so 0.6 mm stands proud when the carrier is lowered, and that edge is what touches the plate."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "BLADE_W", "expression": "${standards.wiper-blade.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${standards.wiper-blade.thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HGT", "expression": "${standards.wiper-blade.height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "W", "expression": "${standards.hp45.envelope.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CLEAR", "expression": "${carriage.cheek_clearance_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "GAP", "expression": "${carriage.spring_gap_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "WALL", "expression": "${carriage.wall_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "N", "expression": "${heads.count}", "unit": "none"}},
+  {"command": "parameters.add", "params": {"name": "PITCH", "expression": "W + 2 * CLEAR + GAP + WALL"}},
+  {"command": "parameters.add", "params": {"name": "HALF", "expression": "(N - 1) / 2 * PITCH + BLADE_W / 2"}},
+
+  {"command": "solid.box", "params": {"length": "T", "width": "2 * HALF", "height": "HGT", "corner": ["0 mm", "-HALF", "0 mm"], "body_name": "wiper_blade"}},
+
+  {"command": "appearance.assign", "params": {"bodies": ["wiper_blade"], "color": "#c06020"}}
+ ]
+}
