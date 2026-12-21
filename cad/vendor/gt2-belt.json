@@ -1,0 +1,27 @@
+{
+ "title": "GT2 belt, the scan axis's loop",
+ "notes": [
+  "The GT2 belt round the scan axis's two pulleys, as the loop it closes: two straight spans and the wrap at each pulley. The belt's section and the pulley's diameters come from the GT2 standard in the profile; the span is the gantry's own figure, the distance between the two pulley axes.",
+  "Frame: the origin is on the motor pulley's axis at the middle of the belt's width; X runs to the idler's axis and Z is the pulleys' axis.",
+  "A loop is 2 spans and one circumference: its length is 2 x span + pi x pitch diameter, which with a whole number of millimetres between the axes is always a whole number of teeth. The wrap is modelled as a full ring rather than a half turn, which stands for the belt only where nothing else comes: inside the ring's hole there is the pulley alone. The belt's teeth are not modelled; its inner face is the pulley's outside diameter with 0.1 mm to spare."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OD", "expression": "${standards.gt2-6mm.pulley_outside_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${standards.gt2-6mm.belt_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BW", "expression": "${standards.gt2-6mm.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BEAM", "expression": "${frame.gantry.beam_length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "XM", "expression": "${kinematics.axes.x.gantry.motor_pulley_from_end_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "XI", "expression": "${kinematics.axes.x.gantry.idler_from_end_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SPAN", "expression": "BEAM - XM - XI", "comment": "motor pulley axis to idler axis"}},
+  {"command": "parameters.add", "params": {"name": "CLEAR", "expression": "0.1 mm", "comment": "belt over the pulley's outside diameter"}},
+  {"command": "parameters.add", "params": {"name": "RIN", "expression": "OD / 2 + CLEAR"}},
+  {"command": "parameters.add", "params": {"name": "ROUT", "expression": "RIN + T"}},
+  {"command": "solid.cylinder", "params": {"diameter": "2 * ROUT", "height": "BW", "base": ["0 mm", "0 mm", "-BW / 2"], "body_name": "belt"}},
+  {"command": "solid.cylinder", "params": {"diameter": "2 * RIN", "height": "BW + 2 mm", "base": ["0 mm", "0 mm", "-BW / 2 - 1 mm"], "operation": "cut", "targets": ["belt"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "2 * ROUT", "height": "BW", "base": ["SPAN", "0 mm", "-BW / 2"], "operation": "join", "targets": ["belt"]}},
+  {"command": "solid.box", "params": {"length": "SPAN", "width": "T", "height": "BW", "corner": ["0 mm", "RIN", "-BW / 2"], "operation": "join", "targets": ["belt"]}},
+  {"command": "solid.box", "params": {"length": "SPAN", "width": "T", "height": "BW", "corner": ["0 mm", "-RIN - T", "-BW / 2"], "operation": "join", "targets": ["belt"]}},
+  {"command": "appearance.assign", "params": {"bodies": ["belt"], "color": "#222222"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

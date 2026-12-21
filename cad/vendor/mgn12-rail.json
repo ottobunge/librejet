@@ -1,0 +1,25 @@
+{
+ "title": "MGN12 linear rail",
+ "notes": [
+  "The HIWIN MGN12 rail the profile's guide standard names, at the length the scan axis asks for. The cross-section and the hole pattern come from the MGN12 standard in the profile; the length is the scan axis's own figure.",
+  "Frame: the origin is the centre of the mounting face, the face that lies on the beam, at mid-length. X runs along the rail and Z from the mounting face to the running face.",
+  "The mounting holes are counterbored from the running face, as the standard notes: 3.5 mm through, a 6 mm counterbore 4.5 mm deep. The screw heads therefore sit below the surface the blocks wrap, and a rail screwed to the underside of a beam is laid running face down."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "L", "expression": "${kinematics.axes.x.rail_length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "RW", "expression": "${standards.mgn12.rail_width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "RH", "expression": "${standards.mgn12.rail_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PITCH", "expression": "${standards.mgn12.rail_hole_pitch_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "END", "expression": "${standards.mgn12.rail_standard_end_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "THROUGH", "expression": "3.5 mm", "comment": "through hole for the M3 x 10 assembly screw, the standard's note"}},
+  {"command": "parameters.add", "params": {"name": "CBORE", "expression": "6 mm", "comment": "counterbore diameter, the standard's note"}},
+  {"command": "parameters.add", "params": {"name": "CBDEPTH", "expression": "4.5 mm", "comment": "counterbore depth from the running face, the standard's note"}},
+  {"command": "solid.box", "params": {"length": "L", "width": "RW", "height": "RH", "corner": ["-L / 2", "-RW / 2", "0 mm"], "body_name": "rail"}},
+  {"repeat": {"count": "${kinematics.axes.x.rail_mounting_holes}", "var": "k", "commands": [
+   {"command": "solid.cylinder", "params": {"diameter": "THROUGH", "height": "RH + 2 mm", "base": ["-L / 2 + END + ${k} * PITCH", "0 mm", "-1 mm"], "operation": "cut", "targets": ["rail"]}},
+   {"command": "solid.cylinder", "params": {"diameter": "CBORE", "height": "CBDEPTH + 1 mm", "base": ["-L / 2 + END + ${k} * PITCH", "0 mm", "RH - CBDEPTH"], "operation": "cut", "targets": ["rail"]}}
+  ]}},
+  {"command": "appearance.assign", "params": {"bodies": ["rail"], "color": "#8d949c"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

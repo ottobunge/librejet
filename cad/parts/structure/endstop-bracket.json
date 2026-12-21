@@ -1,0 +1,37 @@
+{
+ "title": "End-stop bracket",
+ "part_number": "LJ-ME-ENDSTOP-BRACKET-01",
+ "notes": [
+  "A printed bracket that holds the scan axis's end-stop switch on the gantry beam, outboard of the rail, at the left-hand end of the travel. The switch hangs beside the beam with its lever down in the path of the carriage flange's end face.",
+  "Frame: the gantry's, moved to the switch. The origin is on the beam's outboard side face at the beam's bottom plane, at the X of the switch's face with the button on it. The beam lies at negative Y; +Y points away from the rail, to the belt's side; Z is up.",
+  "A leaf is screwed to the beam's side slot with two M5 screws. An arm on top of it, clear of the screw heads, carries a plate down the outboard side of the switch, and two M2.3 screws come inboard through that plate into the switch's own screw holes. The switch's body stands half a millimetre above the carriage flange's top face and its near side just outboard of the blocks, so nothing of the carriage reaches it: only the flange's end face meets the lever, in the 4 mm of the flange's thickness. The lever's tip then stands 3.4 mm in front of the switch's face in its free position and is pushed back to the switch's operating position as the flange comes to the end of the travel. The T-nuts and screws are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OS", "expression": "${standards.extrusion-2020.outer_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${kinematics.axes.x.gantry.mount_plate_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "L", "expression": "${kinematics.axes.x.endstop.body_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "W", "expression": "${kinematics.axes.x.endstop.body_mm[1]} mm"}},
+  {"command": "parameters.add", "params": {"name": "H", "expression": "${kinematics.axes.x.endstop.body_mm[2]} mm"}},
+  {"command": "parameters.add", "params": {"name": "PITCH", "expression": "${kinematics.axes.x.endstop.mounting_hole_pitch_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HZ", "expression": "${kinematics.axes.x.endstop.placement.holes_from_end_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HX", "expression": "${kinematics.axes.x.endstop.placement.holes_from_face_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BY", "expression": "${standards.mgn12.carriage_width_mm} mm / 2 - 0.3 mm - OS / 2", "comment": "the switch's near side from the beam's face: just outboard of the blocks"}},
+  {"command": "parameters.add", "params": {"name": "ZB", "expression": "-${standards.mgn12.carriage_height_mm} mm + 0.5 mm", "comment": "the switch's bottom above the beam's bottom: half a millimetre over the flange's top face, one block height under the beam"}},
+  {"command": "parameters.add", "params": {"name": "EDGE", "expression": "1.5 mm", "comment": "bracket beyond the switch's outline"}},
+  {"command": "parameters.add", "params": {"name": "SLOT", "expression": "10 mm", "comment": "the beam's side slot: half way up its face"}},
+  {"command": "parameters.add", "params": {"name": "HOLE", "expression": "5.5 mm", "comment": "M5 clearance hole, ISO 273 medium series"}},
+  {"command": "parameters.add", "params": {"name": "SCREW", "expression": "2.4 mm", "comment": "M2.3 clearance hole, ISO 273 medium series"}},
+  {"command": "parameters.add", "params": {"name": "XB", "expression": "-EDGE"}},
+  {"command": "parameters.add", "params": {"name": "XL", "expression": "H + EDGE / 3"}},
+  {"command": "parameters.add", "params": {"name": "ZT", "expression": "SLOT + 8 mm", "comment": "the arm's underside: clear of the M5 screw heads in the leaf"}},
+  {"command": "solid.box", "params": {"length": "XL - XB", "width": "T", "height": "ZT + T - SLOT / 2", "corner": ["XB", "0 mm", "SLOT / 2"], "body_name": "mount"}},
+  {"command": "solid.box", "params": {"length": "XL - XB", "width": "BY + W + T", "height": "T", "corner": ["XB", "0 mm", "ZT"], "operation": "join", "targets": ["mount"]}},
+  {"command": "solid.box", "params": {"length": "XL - XB", "width": "T", "height": "ZT + T - ZB + 1 mm", "corner": ["XB", "BY + W", "ZB - 1 mm"], "operation": "join", "targets": ["mount"]}},
+  {"repeat": {"count": 2, "var": "k", "commands": [
+   {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "axis": "Y", "base": ["H / 2 + (${k} - 0.5) * 6.4 mm", "-1 mm", "SLOT"], "operation": "cut", "targets": ["mount"]}},
+   {"command": "solid.cylinder", "params": {"diameter": "SCREW", "height": "T + 2 mm", "axis": "Y", "base": ["HX", "BY + W - 1 mm", "ZB + HZ + ${k} * PITCH"], "operation": "cut", "targets": ["mount"]}}
+  ]}},
+  {"command": "appearance.assign", "params": {"bodies": ["mount"], "color": "#d9d9d9"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "title": "Gantry rail mount",
+ "part_number": "LJ-ME-RAIL-MOUNT-01",
+ "notes": [
+  "A printed plate that hangs the scan gantry's beam under one of the frame's top cross members. Two of them, one at each end of the beam, are what ties the gantry to the frame.",
+  "Frame: the origin is on the cross member's inner face, on the beam's centre line, at the beam's top face. The cross member lies at negative X on top of the plate; the beam lies under the plate and runs along X; Z is up.",
+  "The plate lies between the two: two M5 screws come down through it into T-nuts in the beam's top slot, on the beam's middle line, and two come up through it into T-nuts in the cross member's bottom slot, on the cross member's middle line. The beam's top is therefore one plate below the cross member's underside. The holes are M5 clearance; the T-nuts and screws are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OS", "expression": "${standards.extrusion-2020.outer_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${frame.corner_bracket_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HOLE", "expression": "5.5 mm", "comment": "M5 clearance hole, ISO 273 medium series"}},
+  {"command": "solid.box", "params": {"length": "OS", "width": "4 * OS", "height": "T", "corner": ["-OS", "-2 * OS", "0 mm"], "body_name": "mount"}},
+  {"repeat": {"count": 2, "var": "k", "commands": [
+   {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "base": ["-OS / 2", "(${k} - 0.5) * OS / 2", "-1 mm"], "operation": "cut", "targets": ["mount"]}},
+   {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "base": ["-OS / 4 - ${k} * OS / 2", "0 mm", "-1 mm"], "operation": "cut", "targets": ["mount"]}}
+  ]}},
+  {"command": "appearance.assign", "params": {"bodies": ["mount"], "color": "#d9d9d9"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

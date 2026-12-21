@@ -1,0 +1,33 @@
+{
+ "title": "Belt idler mount",
+ "part_number": "LJ-ME-IDLER-MOUNT-01",
+ "notes": [
+  "A printed angle that carries the scan belt's idler at the end of the gantry's beam opposite the motor: a leaf screwed to the beam's end face and a plate hanging under the beam with a boss under it that the idler runs beneath.",
+  "Frame: the origin is the centre of the beam's end face on the beam's bottom plane. The beam lies at negative X; +X points out of the beam, +Y is the side the belt runs on, away from the carriage's rail; Z is up.",
+  "The plate hangs at the same drop as the motor mount's, so it passes under the frame's rail mount, and its inboard edge stops a millimetre past the end of the rail. Two M5 screws through the leaf, into T-nuts slid into the beam's end slots, hold the mount. The idler is a plain bearing on a 3 mm axle: the axle is a press fit in the 3 mm hole through the boss and the plate and the idler turns on it with 0.3 mm to spare under the boss. The axle itself is not modelled. The drop, the plate's thickness and the idler's place are the gantry's figures in the profile; the T-nuts and screws are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OS", "expression": "${standards.extrusion-2020.outer_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "SD", "expression": "${standards.extrusion-2020.slot_depth_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${kinematics.axes.x.gantry.mount_plate_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "DROP", "expression": "${kinematics.axes.x.gantry.mount_drop_mm} mm + T"}},
+  {"command": "parameters.add", "params": {"name": "XI", "expression": "${kinematics.axes.x.gantry.idler_from_end_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "YP", "expression": "${kinematics.axes.x.gantry.belt_line_from_rail_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BZ", "expression": "${kinematics.axes.x.gantry.belt_below_beam_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BW", "expression": "${standards.gt2-6mm.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "IW", "expression": "BW + 3 mm", "comment": "the idler's width over its flanges: the belt's width, 1 mm more and two flanges of 1 mm"}},
+  {"command": "parameters.add", "params": {"name": "REACH", "expression": "XI + 11 mm", "comment": "plate to the idler's wrap and 3.5 mm more, clear of the rail's end"}},
+  {"command": "parameters.add", "params": {"name": "EDGE", "expression": "8 mm", "comment": "plate outboard of the idler's wrap"}},
+  {"command": "parameters.add", "params": {"name": "BOSS", "expression": "12 mm", "comment": "boss diameter round the axle"}},
+  {"command": "parameters.add", "params": {"name": "HOLE", "expression": "5.5 mm", "comment": "M5 clearance hole, ISO 273 medium series"}},
+  {"command": "parameters.add", "params": {"name": "AXLE", "expression": "3 mm", "comment": "press-fit hole for the 3 mm axle"}},
+  {"command": "solid.box", "params": {"length": "T", "width": "YP + EDGE + OS / 2", "height": "OS + DROP", "corner": ["0 mm", "-OS / 2", "-DROP"], "body_name": "mount"}},
+  {"command": "solid.box", "params": {"length": "REACH + T", "width": "YP + EDGE", "height": "T", "corner": ["-REACH", "0 mm", "-DROP"], "operation": "join", "targets": ["mount"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "BOSS", "height": "BZ - IW / 2 + 0.3 mm - DROP", "base": ["-XI", "YP", "-BZ + IW / 2 - 0.3 mm"], "operation": "join", "targets": ["mount"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "AXLE", "height": "BZ - IW / 2 + 0.3 mm - DROP + T + 1 mm", "base": ["-XI", "YP", "-BZ + IW / 2 - 0.3 mm - 1 mm"], "operation": "cut", "targets": ["mount"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "axis": "X", "base": ["-1 mm", "0 mm", "SD / 2"], "operation": "cut", "targets": ["mount"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "axis": "X", "base": ["-1 mm", "0 mm", "OS - SD / 2"], "operation": "cut", "targets": ["mount"]}},
+  {"command": "appearance.assign", "params": {"bodies": ["mount"], "color": "#d9d9d9"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

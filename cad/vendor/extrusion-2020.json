@@ -1,0 +1,21 @@
+{
+ "title": "2020 V-slot extrusion",
+ "notes": [
+  "The 2020 V-slot extrusion the frame standard names, as an envelope a bracket can be checked against: the square section with a slot in each of its four faces. The section comes from the extrusion standard in the profile.",
+  "Frame: the origin is the centre of the section at one end and X runs along the extrusion from that end, so a member is placed by where it starts and how it is turned.",
+  "LENGTH is a parameter so that one model serves every member: a placement passes the length it needs, and the default is the frame's X outer size. Each slot is cut as a plain groove of the standard's width and depth; the V the T-nuts seat in and the central bore are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "LENGTH", "expression": "${frame.outer_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "OS", "expression": "${standards.extrusion-2020.outer_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "SW", "expression": "${standards.extrusion-2020.slot_width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SD", "expression": "${standards.extrusion-2020.slot_depth_mm} mm"}},
+  {"command": "solid.box", "params": {"length": "LENGTH", "width": "OS", "height": "OS", "corner": ["0 mm", "-OS / 2", "-OS / 2"], "body_name": "extrusion"}},
+  {"command": "solid.box", "params": {"length": "LENGTH", "width": "SW", "height": "SD", "corner": ["0 mm", "-SW / 2", "OS / 2 - SD"], "operation": "cut", "targets": ["extrusion"]}},
+  {"command": "solid.box", "params": {"length": "LENGTH", "width": "SW", "height": "SD", "corner": ["0 mm", "-SW / 2", "-OS / 2"], "operation": "cut", "targets": ["extrusion"]}},
+  {"command": "solid.box", "params": {"length": "LENGTH", "width": "SD", "height": "SW", "corner": ["0 mm", "OS / 2 - SD", "-SW / 2"], "operation": "cut", "targets": ["extrusion"]}},
+  {"command": "solid.box", "params": {"length": "LENGTH", "width": "SD", "height": "SW", "corner": ["0 mm", "-OS / 2", "-SW / 2"], "operation": "cut", "targets": ["extrusion"]}},
+  {"command": "appearance.assign", "params": {"bodies": ["extrusion"], "color": "#b8bcc2"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

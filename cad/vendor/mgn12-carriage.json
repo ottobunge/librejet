@@ -1,0 +1,30 @@
+{
+ "title": "MGN12C carriage block",
+ "notes": [
+  "The HIWIN MGN12C block the profile's guide standard names: the carriage that wraps the rail and carries, here, the printed carriage's flange.",
+  "Frame: the rail's. The origin is on the rail's mounting plane at the rail's centre line, so a block sits where the rail's origin is, moved along X. Z is up from the rail's mounting plane: the block's mounting face is at carriage_height_mm (13) and its underside at carriage_rail_contact_height_mm (7.5).",
+  "Modelled as the block's box with the channel the rail runs in and the four M3 mounting holes, 3.5 mm deep from the mounting face. The channel is the rail's section with 0.3 mm all round for the end plates and the recirculation caps, so a block never counts as touching its rail. The dowel-pin holes, the lubrication ports and the end caps' shape are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "L", "expression": "${standards.mgn12.carriage_length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "W", "expression": "${standards.mgn12.carriage_width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "H", "expression": "${standards.mgn12.carriage_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "N", "expression": "${standards.mgn12.carriage_rail_contact_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "B", "expression": "${standards.mgn12.carriage_hole_pitch_across_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "C", "expression": "${standards.mgn12.carriage_hole_pitch_along_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "RW", "expression": "${standards.mgn12.rail_width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "RH", "expression": "${standards.mgn12.rail_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "FIT", "expression": "0.3 mm", "comment": "clearance round the rail inside the block, an assumption"}},
+  {"command": "parameters.add", "params": {"name": "DEPTH", "expression": "3.5 mm", "comment": "M3 x 3.5 mounting holes, the standard's note"}},
+  {"command": "parameters.add", "params": {"name": "TAP", "expression": "2.5 mm", "comment": "tap drill for M3"}},
+  {"command": "solid.box", "params": {"length": "L", "width": "W", "height": "H - N", "corner": ["-L / 2", "-W / 2", "N"], "body_name": "block"}},
+  {"command": "solid.box", "params": {"length": "L + 2 mm", "width": "RW + 2 * FIT", "height": "RH + FIT - N + 1 mm", "corner": ["-L / 2 - 1 mm", "-(RW / 2 + FIT)", "N - 1 mm"], "operation": "cut", "targets": ["block"]}},
+  {"repeat": {"count": 2, "var": "b", "commands": [
+   {"repeat": {"count": 2, "var": "s", "commands": [
+    {"command": "solid.cylinder", "params": {"diameter": "TAP", "height": "DEPTH + 1 mm", "base": ["(${b} - 0.5) * C", "(${s} - 0.5) * B", "H - DEPTH"], "operation": "cut", "targets": ["block"]}}
+   ]}}
+  ]}},
+  {"command": "appearance.assign", "params": {"bodies": ["block"], "color": "#6f7780"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}
