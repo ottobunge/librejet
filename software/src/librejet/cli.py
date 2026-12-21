@@ -22,7 +22,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     printer = commands.add_parser("print", help="write a print job")
-    printer.add_argument("page", type=Path, help="the page raster, a binary PBM (P4)")
+    printer.add_argument(
+        "page",
+        type=Path,
+        nargs="?",
+        help="the page raster, a binary PBM (P4) or PGM (P5); not needed with --cmyk",
+    )
     printer.add_argument(
         "--cmyk",
         nargs=4,
@@ -55,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return _print(args, parser)
-    except (RasterError, ProfileError, ValueError) as error:
+    except (RasterError, ProfileError, ValueError, OSError) as error:
         print(f"librejet: {error}", file=sys.stderr)
         return 1
 
@@ -65,6 +70,8 @@ def _print(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         inks = ("C", "M", "Y", "K")
         files = args.cmyk
     else:
+        if args.page is None:
+            parser.error("a page is needed, unless --cmyk gives the four colour planes")
         inks = ("K",)
         files = (args.page,)
     planes = {ink: load(path) for ink, path in zip(inks, files)}

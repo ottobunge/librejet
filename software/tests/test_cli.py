@@ -69,6 +69,59 @@ def test_the_command_line_writes_a_cmyk_job(tmp_path):
     assert body["plane_count"] == 4
 
 
+def test_the_command_line_writes_a_cmyk_job_without_a_positional_page(tmp_path):
+    """The colour form of the brief: `--cmyk C M Y K` alone names the four planes."""
+    paths = [pages.blank_page(tmp_path / f"{ink}.pbm", 4961, 7016) for ink in ("C", "M", "Y", "K")]
+    out = tmp_path / "job.lpw"
+    done = run(
+        "print",
+        "--cmyk",
+        *(str(path) for path in paths),
+        "--profile",
+        "librejet-a4-cmyk",
+        "--out",
+        str(out),
+    )
+    assert done.returncode == 0, done.stderr
+    frames = list(lpw1.iter_frames(out.read_bytes()))
+    body = lpw1.decode_body(lpw1.T_PAGE, frames[1].payload)
+    assert body["plane_set"] == lpw1.PLANE_SET_CMYK
+    assert body["plane_count"] == 4
+
+
+def test_the_command_line_reads_a_pgm_page(tmp_path):
+    """The page may be a binary PGM (P5) as well as a binary PBM (P4)."""
+    path = tmp_path / "page.pgm"
+    path.write_bytes(b"P5\n4961 7016\n255\n" + b"\x00" * (4961 * 7016))
+    out = tmp_path / "job.lpw"
+    done = run("print", str(path), "--profile", "librejet-a4-mono", "--out", str(out))
+    assert done.returncode == 0, done.stderr
+    frames = list(lpw1.iter_frames(out.read_bytes()))
+    body = lpw1.decode_body(lpw1.T_PAGE, frames[1].payload)
+    assert (body["width_px"], body["height_px"]) == (4961, 7016)
+
+
+def test_the_command_line_needs_a_page_or_the_four_planes(tmp_path):
+    done = run("print", "--profile", "librejet-a4-mono", "--dry-run")
+    assert done.returncode != 0
+    assert "page" in done.stderr
+
+
+def test_the_command_line_says_so_when_it_cannot_write_the_job(tmp_path):
+    page = pages.blank_page(tmp_path / "page.pbm", 4961, 7016)
+    done = run(
+        "print",
+        str(page),
+        "--profile",
+        "librejet-a4-mono",
+        "--out",
+        str(tmp_path / "no-such-dir" / "job.lpw"),
+    )
+    assert done.returncode == 1
+    assert done.stderr.startswith("librejet: ")
+    assert "Traceback" not in done.stderr
+
+
 def test_the_command_line_refuses_a_page_of_the_wrong_size(tmp_path):
     page = pages.blank_page(tmp_path / "page.pbm", 100, 100)
     done = run("print", str(page), "--profile", "librejet-a4-mono", "--dry-run")

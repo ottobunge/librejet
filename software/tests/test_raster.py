@@ -63,6 +63,47 @@ def test_pack_bits_agrees_with_the_protocol():
         assert pack_bits(bits) == lpw1.pack_row(bits)
 
 
+def test_the_generic_loader_reads_a_pbm_and_a_pgm(tmp_path):
+    """`load` takes either format; a PGM is thresholded like `load_pgm`."""
+    pbm = pages.write_pbm(tmp_path / "page.pbm", 4, 1, lambda y: b"\xa0")
+    pgm = pages.write_pgm(tmp_path / "page.pgm", 4, 1, lambda y: [0, 60, 127, 200], maxval=255)
+    assert load(pbm).bits(0) == [1, 0, 1, 0]
+    assert load(pgm).bits(0) == load_pgm(pgm).bits(0) == [1, 1, 1, 0]
+
+
+def test_a_pgm_with_a_maxval_the_format_does_not_allow_is_refused(tmp_path):
+    """The format allows a maxval of 1 to 65535; more than that is not a PGM."""
+    path = tmp_path / "page.pgm"
+    path.write_bytes(b"P5\n2 1\n65536\n" + b"\x00\x00\xff\xff")
+    with pytest.raises(RasterError):
+        load_pgm(path)
+
+
+def test_a_pgm_with_a_maxval_of_zero_is_refused(tmp_path):
+    path = tmp_path / "page.pgm"
+    path.write_bytes(b"P5\n2 1\n0\n" + b"\x00\x00")
+    with pytest.raises(RasterError):
+        load_pgm(path)
+
+
+def test_a_pgm_with_a_truncated_body_is_refused(tmp_path):
+    path = tmp_path / "page.pgm"
+    path.write_bytes(b"P5\n4 1\n255\n" + b"\x00\x00")
+    with pytest.raises(RasterError):
+        load(path)
+
+
+def test_a_page_of_no_size_is_refused(tmp_path):
+    for name, data in (
+        ("zero.pbm", b"P4\n0 0\n"),
+        ("zero.pgm", b"P5\n0 0\n255\n"),
+    ):
+        path = tmp_path / name
+        path.write_bytes(data)
+        with pytest.raises(RasterError):
+            load(path)
+
+
 def test_a_file_that_is_not_a_pbm_or_pgm_is_refused(tmp_path):
     path = tmp_path / "page.pbm"
     path.write_bytes(b"P1\n1 1\n0\n")

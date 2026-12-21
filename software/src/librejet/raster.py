@@ -77,7 +77,10 @@ def pack_bits(bits: bytes) -> bytes:
 
 
 def load(path: str | Path) -> Raster:
-    """Read a page raster: a binary PBM (P4) or a binary PGM (P5)."""
+    """Read a page raster: a binary PBM (P4) or a binary PGM (P5).
+
+    A PGM is thresholded at half of its maxval, the way `load_pgm` does.
+    """
     path = Path(path)
     try:
         data = path.read_bytes()
@@ -87,7 +90,7 @@ def load(path: str | Path) -> Raster:
     if magic == b"P4":
         return _read_pbm(data)
     if magic == b"P5":
-        return _read_pgm(data)
+        return _read_pgm(data, None)
     raise RasterError(f"{path}: not a binary PBM (P4) or a binary PGM (P5): {magic!r}")
 
 
@@ -177,8 +180,8 @@ def _read_pgm(data: bytes, threshold: int | None) -> Raster:
     (width, height, maxval), offset = _header(data, 3)
     if width <= 0 or height <= 0:
         raise RasterError(f"the raster is {width}x{height}")
-    if maxval <= 0:
-        raise RasterError(f"maxval is {maxval}")
+    if maxval <= 0 or maxval > 65535:
+        raise RasterError(f"maxval is {maxval}, the format allows 1..65535")
     if threshold is None:
         threshold = (maxval + 1) // 2
     if not 0 <= threshold <= maxval:

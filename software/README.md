@@ -7,7 +7,7 @@ the wire.
 ```sh
 export PYTHONPATH="$PWD/software/src"
 python3 -m librejet print PAGE.pbm --profile librejet-a4-mono --out job.lpw
-python3 -m librejet print C.pbm --cmyk C.pbm M.pbm Y.pbm K.pbm --profile librejet-a4-cmyk --out job.lpw
+python3 -m librejet print --cmyk C.pbm M.pbm Y.pbm K.pbm --profile librejet-a4-cmyk --out job.lpw
 python3 -m librejet print PAGE.pbm --profile librejet-a4-mono --dry-run
 ```
 
