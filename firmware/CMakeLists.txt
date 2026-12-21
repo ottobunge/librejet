@@ -7,6 +7,15 @@ if(NOT DEFINED LP_PLATFORM)
 endif()
 set_property(CACHE LP_PLATFORM PROPERTY STRINGS host rp2040)
 
+if(LP_PLATFORM STREQUAL "rp2040")
+  message(FATAL_ERROR
+    "LP_PLATFORM=rp2040 is a documented stub: the Raspberry Pi Pico target is "
+    "not implemented yet.  Build the host version with -DLP_PLATFORM=host and "
+    "read firmware/README.md.")
+elseif(NOT LP_PLATFORM STREQUAL "host")
+  message(FATAL_ERROR "unknown LP_PLATFORM '${LP_PLATFORM}': use host or rp2040")
+endif()
+
 # The development shell exports CC=arm-none-eabi-gcc for the Pico SDK.  A host
 # build has to use the host compiler, so a cross compiler in the environment is
 # dropped.  An explicit -DCMAKE_C_COMPILER=... still wins.
@@ -27,15 +36,6 @@ project(librejet_firmware
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
-
-if(LP_PLATFORM STREQUAL "rp2040")
-  message(FATAL_ERROR
-    "LP_PLATFORM=rp2040 is a documented stub: the Raspberry Pi Pico target is "
-    "not implemented yet.  Build the host version with -DLP_PLATFORM=host and "
-    "read firmware/README.md.")
-elseif(NOT LP_PLATFORM STREQUAL "host")
-  message(FATAL_ERROR "unknown LP_PLATFORM '${LP_PLATFORM}': use host or rp2040")
-endif()
 
 # The warnings the whole project is built with.
 function(lp_warnings target)
