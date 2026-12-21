@@ -33,15 +33,18 @@ def tool(repo: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 # ---- sc --------------------------------------------------------------------
+@needs_cli
 def test_find_cli_honours_the_environment():
     assert sc.find_cli() == CLI  # resolves to a real binary
     assert CLI and Path(CLI).is_file()
 
 
+@needs_cli
 def test_cli_reports_its_version():
     assert sc.version().startswith("solidcraft-cli ")
 
 
+@needs_cli
 def test_run_builds_saves_and_exports(tmp_path):
     commands = [
         {"command": "file.new", "params": {"name": "block"}},
@@ -58,6 +61,7 @@ def test_run_builds_saves_and_exports(tmp_path):
     assert size == [30.0, 30.0, 10.0]
 
 
+@needs_cli
 def test_run_failure_names_the_step(tmp_path):
     commands = [
         {"command": "file.new", "params": {"name": "broken"}},
@@ -69,6 +73,7 @@ def test_run_failure_names_the_step(tmp_path):
     assert not (tmp_path / "never.design.json").exists()  # a failed step writes nothing
 
 
+@needs_cli
 def test_snapshot_writes_a_picture(tmp_path):
     commands = [
         {"command": "file.new", "params": {"name": "cylinder"}},
@@ -80,6 +85,7 @@ def test_snapshot_writes_a_picture(tmp_path):
     assert Path(shot["path"]).exists() and shot["path"].endswith(".png") and shot["bytes"] > 500
 
 
+@needs_cli
 def test_snapshot_accepts_a_camera_and_a_section(tmp_path):
     commands = [
         {"command": "file.new", "params": {"name": "box"}},
