@@ -45,7 +45,7 @@ def default_capabilities() -> dict:
     }
 
 
-def capabilities_for(machine: Any) -> dict:
+def capabilities_for(machine: Any, duplex: bool = False) -> dict:
     """The capabilities of one machine profile."""
     return {
         "protocol": 1,
@@ -67,7 +67,9 @@ def capabilities_for(machine: Any) -> dict:
         "bits_per_pixel": 1,
         "planes_interleaved": True,
         "trays": [{"id": tray} for tray in machine.trays],
-        "duplex": False,
+        "duplex": (
+            {"binding": "long_edge", "back_transform": "mirror_x"} if duplex else False
+        ),
     }
 
 
@@ -150,6 +152,7 @@ class FakePrinter:
         ack_every: int | None = None,
         state_every: int | None = None,
         state_interval: float | None = None,
+        state_first: bool = False,
         error_code: int | None = None,
         error_at: str = "JOB_START",
         silent: bool = False,
@@ -162,6 +165,7 @@ class FakePrinter:
         self.ack_every = ack_every if ack_every is not None else lpw1.WINDOW_SWATHS
         self.state_every = state_every
         self.state_interval = state_interval
+        self.state_first = state_first
         self.error_code = error_code
         self.error_at = error_at
         self.silent = silent
@@ -275,6 +279,9 @@ class FakePrinter:
             self._stop.set()  # the printer falls silent from here on
             return
         if frame.type == lpw1.T_HELLO:
+            if self.state_first:
+                # The printer says what it is before it answers the probe.
+                self._send_state(committed=0, state=lpw1.S_PRINTING)
             self._send(lpw1.T_HELLO, lpw1.encode_hello(self.capabilities))
         elif frame.type == lpw1.T_JOB_START:
             self.job_id = lpw1.decode_body(lpw1.T_JOB_START, frame.payload)["job_id"]

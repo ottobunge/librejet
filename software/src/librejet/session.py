@@ -11,7 +11,8 @@ idle again.
 When the session gives up on a job that is still open, it tells the printer
 to stop with a `CANCEL` before it raises, once and best effort: the golden
 vector `errors.hex` shows the host cancelling after an error that aborts a
-job.
+job.  The `CANCEL` goes out only after the `JOB_START` did: a printer that
+never heard of the job has nothing to cancel.
 
 Every timeout and every error becomes one exception, `SessionError`, and its
 message names the frame or the condition that caused it.  Where
@@ -71,13 +72,35 @@ class JobFrame:
 
 
 @dataclass(frozen=True)
+class Side:
+    """One side of a page: the PAGE header and the swaths that follow it."""
+
+    page: dict
+    swaths: tuple[dict, ...]
+
+
+@dataclass(frozen=True)
 class JobPlan:
     """The frames of a job, read and checked."""
 
     job_id: int
-    page: dict
-    swaths: tuple[dict, ...]
+    sides: tuple[Side, ...]
     frames: tuple[JobFrame, ...]
+
+    @property
+    def page(self) -> dict:
+        """The first page of the job."""
+        return self.sides[0].page
+
+    @property
+    def pages(self) -> tuple[dict, ...]:
+        """The PAGE header of every side of the job."""
+        return tuple(side.page for side in self.sides)
+
+    @property
+    def swaths(self) -> tuple[dict, ...]:
+        """Every swath of the job, of every side."""
+        return tuple(swath for side in self.sides for swath in side.swaths)
 
 
 @dataclass(frozen=True)
@@ -103,9 +126,12 @@ def read_job(job: Any) -> JobPlan:
     """Read the frames of a job and check that they are a job.
 
     `job` is the framed stream of the job, the `Job` of `librejet.job`, or a
-    `JobPlan` that was read before.  The frames have to be `JOB_START`, the
-    `PAGE` header, the `SWATH` frames, `JOB_END` and `COMMIT`, all of one
-    job id: anything else is refused here, before a printer is touched.
+    `JobPlan` that was read before.  The frames have to be `JOB_START`, then
+    a `PAGE` header with the swaths of that side of the page -- a second
+    `PAGE` header starts the other side, the way `docs/PROTOCOL.md` says and
+    the way the golden vector `job_cmyk_duplex.hex` shows -- and then
+    `JOB_END` and `COMMIT`, all of one job id: anything else is refused
+    here, before a printer is touched.
     """
     if isinstance(job, JobPlan):
         return job
@@ -133,17 +159,12 @@ def read_job(job: Any) -> JobPlan:
     names = [frame.name for _, frame in raw]
     if len(raw) < 4:
         raise SessionError(f"the job holds {len(raw)} frames, a job needs at least four")
-    if names[0] != "JOB_START" or names[1] != "PAGE":
-        raise SessionError(f"the job starts with {names[0]} and {names[1]}, not JOB_START and PAGE")
+    if names[0] != "JOB_START":
+        raise SessionError(f"the job starts with {names[0]}, not JOB_START")
     if names[-2:] != ["JOB_END", "COMMIT"]:
         raise SessionError(f"the job ends with {names[-2]} and {names[-1]}, not JOB_END and COMMIT")
-    for _, frame in raw[2:-2]:
-        if frame.name != "SWATH":
-            raise SessionError(f"the job holds a {frame.name} frame between its PAGE and JOB_END")
 
     job_id = _decode(lpw1.T_JOB_START, raw[0][1].payload, "JOB_START")["job_id"]
-    page = _decode(lpw1.T_PAGE, raw[1][1].payload, "PAGE header")
-    swaths = []
     frames = []
     for encoded, frame in raw:
         body = _decode(frame.type, frame.payload, frame.name)
@@ -152,9 +173,27 @@ def read_job(job: Any) -> JobPlan:
                 f"the {frame.name} frame carries the job id {body['job_id']}, the job is {job_id}"
             )
         frames.append(JobFrame(frame.type, frame.payload, encoded))
-        if frame.type == lpw1.T_SWATH:
-            swaths.append(body)
-    return JobPlan(job_id=job_id, page=page, swaths=tuple(swaths), frames=tuple(frames))
+
+    pages: list[dict] = []
+    swaths: list[list[dict]] = []
+    for _, frame in raw[1:-2]:
+        body = _decode(frame.type, frame.payload, frame.name)
+        if frame.type == lpw1.T_PAGE:
+            pages.append(body)
+            swaths.append([])
+        elif frame.type == lpw1.T_SWATH:
+            if not pages:
+                raise SessionError("the job has a SWATH frame before its PAGE header")
+            swaths[-1].append(body)
+        else:
+            raise SessionError(f"the job holds a {frame.name} frame where a PAGE or a SWATH belongs")
+    if not pages:
+        raise SessionError("the job has no PAGE header")
+    sides = tuple(
+        Side(page=page, swaths=tuple(swath))
+        for page, swath in zip(pages, swaths)
+    )
+    return JobPlan(job_id=job_id, sides=sides, frames=tuple(frames))
 
 
 def rewrite_job_id(plan: JobPlan, job_id: int) -> bytes:
@@ -195,6 +234,7 @@ class Session:
         self._cancelled = False
         self._was_cancelled = False
         self._cancel_sent = False
+        self._job_started = False
         self._job_closed = False
         self._job_id: int | None = None
 
@@ -233,18 +273,25 @@ class Session:
         """Ask for the job to stop.
 
         The CANCEL frame is sent as soon as the session notices, which is
-        before the next frame of the job goes out.
+        before the next frame of the job goes out -- but only when the
+        JOB_START went out before it: a printer that never heard of the job
+        has nothing to cancel.
         """
         self._cancelled = True
 
     def read_state(self, timeout: float) -> dict | None:
-        """The next STATE frame the printer sends, when it sends one.
+        """The state the printer has, when it has one.
 
-        A printer that says nothing about its state is not an error: the
-        caller asked what the printer had to say.
+        The state is the one the printer sent last: `last_state` holds it
+        since the frame that carried it was read, which may have been before
+        the probe.  A printer that says nothing about its state has none,
+        and that is not an error: the caller asked what the printer had to
+        say.
         """
         deadline = time.monotonic() + timeout
         while True:
+            if self.last_state is not None:
+                return self.last_state
             frame = self._next_frame(deadline, what="STATE", optional=True)
             if frame is None:
                 return None
@@ -293,6 +340,8 @@ class Session:
                 self.last_state = None
             self._send(frame.raw)
             self.frames_sent += 1
+            if frame.type == lpw1.T_JOB_START:
+                self._job_started = True
             if frame.type == lpw1.T_SWATH:
                 self._outstanding += 1
             if frame.type == lpw1.T_COMMIT:
@@ -300,29 +349,34 @@ class Session:
             self._poll()
 
     def _check(self, plan: JobPlan, capabilities: dict) -> None:
-        """Refuse a job the printer cannot print, before anything is sent."""
-        try:
-            lpw1.validate_page(plan.page, capabilities)
-        except lpw1.ProtocolError as error:
-            raise SessionError(
-                f"the printer cannot print this page: {error}", code=error.code, frame="PAGE"
-            ) from error
+        """Refuse a job the printer cannot print, before anything is sent.
+
+        Every side of the page is checked against the capabilities of the
+        printer, and every swath against the PAGE header of its own side.
+        """
         rows = _swath_rows(capabilities)
-        for swath in plan.swaths:
+        for side in plan.sides:
             try:
-                lpw1.validate_swath(swath, plan.page)
+                lpw1.validate_page(side.page, capabilities)
             except lpw1.ProtocolError as error:
                 raise SessionError(
-                    f"the printer cannot print this swath: {error}",
-                    code=error.code,
-                    frame="SWATH",
+                    f"the printer cannot print this page: {error}", code=error.code, frame="PAGE"
                 ) from error
-            if rows is not None and swath["rows"] > rows:
-                raise SessionError(
-                    f"the printer prints {rows} rows in a swath and the job has "
-                    f"{swath['rows']}",
-                    frame="SWATH",
-                )
+            for swath in side.swaths:
+                try:
+                    lpw1.validate_swath(swath, side.page)
+                except lpw1.ProtocolError as error:
+                    raise SessionError(
+                        f"the printer cannot print this swath: {error}",
+                        code=error.code,
+                        frame="SWATH",
+                    ) from error
+                if rows is not None and swath["rows"] > rows:
+                    raise SessionError(
+                        f"the printer prints {rows} rows in a swath and the job has "
+                        f"{swath['rows']}",
+                        frame="SWATH",
+                    )
 
     def _await_idle(self) -> None:
         """Wait for the printer to say that it is idle again.
@@ -354,7 +408,13 @@ class Session:
             raise SessionError(f"the link failed: {error}") from error
 
     def _send_cancel(self) -> None:
-        if self._job_id is None:
+        """Tell the printer to stop the job, when it holds the job.
+
+        The CANCEL goes out only after the JOB_START did: a printer that
+        never heard of the job has nothing to cancel, and the golden vector
+        `errors.hex` shows the CANCEL after a job that had started.
+        """
+        if self._job_id is None or not self._job_started:
             return
         self._send(lpw1.encode(lpw1.T_CANCEL, lpw1.encode_body(lpw1.T_CANCEL, job_id=self._job_id)))
 

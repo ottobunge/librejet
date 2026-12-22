@@ -202,26 +202,26 @@ def _close(link: Link) -> None:
 
 def _check_profile(plan, machine) -> None:
     """Refuse a job the machine of the profile cannot print."""
-    page = plan.page
-    if (page["width_px"], page["height_px"]) != (
-        machine.page_width_px,
-        machine.page_height_px,
-    ):
-        raise ValueError(
-            f"the job prints {page['width_px']}x{page['height_px']}, "
-            f"{machine.name} prints {machine.page_width_px}x{machine.page_height_px}"
-        )
-    inks = lpw1.PLANE_SETS.get(page["plane_set"])
-    if inks is None:
-        raise ValueError(f"the job uses the unknown plane set {page['plane_set']}")
-    if machine.plane_set(inks) != page["plane_set"]:
-        raise ValueError(f"{machine.name} cannot print the planes {list(inks)}")
-    tray = page["tray"]
-    if tray != 0 and tray not in machine.trays:
-        raise ValueError(
-            f"{machine.name} takes the trays {list(machine.trays)}, and 0 to leave "
-            f"the choice to the printer, not {tray}"
-        )
+    for page in plan.pages:
+        if (page["width_px"], page["height_px"]) != (
+            machine.page_width_px,
+            machine.page_height_px,
+        ):
+            raise ValueError(
+                f"the job prints {page['width_px']}x{page['height_px']}, "
+                f"{machine.name} prints {machine.page_width_px}x{machine.page_height_px}"
+            )
+        inks = lpw1.PLANE_SETS.get(page["plane_set"])
+        if inks is None:
+            raise ValueError(f"the job uses the unknown plane set {page['plane_set']}")
+        if machine.plane_set(inks) != page["plane_set"]:
+            raise ValueError(f"{machine.name} cannot print the planes {list(inks)}")
+        tray = page["tray"]
+        if tray != 0 and tray not in machine.trays:
+            raise ValueError(
+                f"{machine.name} takes the trays {list(machine.trays)}, and 0 to leave "
+                f"the choice to the printer, not {tray}"
+            )
     for swath in plan.swaths:
         if swath["rows"] > machine.swath_rows:
             raise ValueError(
@@ -360,6 +360,20 @@ def _queue_run(args: argparse.Namespace) -> int:
             except QueueError:
                 return False
 
+        # The job is checked against the profile of its record before it goes
+        # out: the profile in the record is not a label.
+        try:
+            plan = read_job(queue.job_path(record.id).read_bytes())
+            _check_profile(plan, load_machine(record.profile))
+        except (SessionError, ProfileError, ValueError, OSError) as error:
+            failures += 1
+            queue.set_state(record.id, "failed")
+            print(
+                f"librejet: the job {record.id} does not match its profile: {error}",
+                file=sys.stderr,
+            )
+            continue
+
         # The link is opened for every job: a printer that was unplugged
         # while the queue was running is found again when the next job
         # starts.
@@ -376,11 +390,16 @@ def _queue_run(args: argparse.Namespace) -> int:
                 timeout=args.timeout,
                 cancel_check=cancelled,
             )
-            result = session.run(queue.job_path(record.id).read_bytes())
+            result = session.run(plan)
         except SessionError as error:
             failures += 1
-            queue.set_state(record.id, "failed")
-            print(f"librejet: the job {record.id} failed: {error}", file=sys.stderr)
+            if queue.get(record.id).state == "cancelled":
+                # The operator cancelled the job: the record says so, and it
+                # stays that way.
+                print(f"librejet: the job {record.id} was cancelled: {error}", file=sys.stderr)
+            else:
+                queue.set_state(record.id, "failed")
+                print(f"librejet: the job {record.id} failed: {error}", file=sys.stderr)
             continue
         finally:
             _close(link)

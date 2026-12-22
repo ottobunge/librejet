@@ -252,7 +252,9 @@ frame or the condition that caused it.
 When the host gives up on a job that is still open -- a timeout, a checksum
 that does not match, a link that fails -- it tells the printer to stop with
 a `CANCEL` before it raises, once, best effort.  When the `CANCEL` cannot go
-out either, the message says both.
+out either, the message says both.  The `CANCEL` goes out only after the
+`JOB_START` did: a printer that never heard of the job has nothing to
+cancel.
 
 ### The queue
 
@@ -270,8 +272,15 @@ refused.  A record is written in one step, so that a reader never sees half
 of it.  The copy of the job in the queue carries the id the queue gave it,
 so the id on the wire and the id of the record are the same.
 
+The profile in the record is not a label: `queue run` checks the job against
+the machine of that profile before it sends it, and a job that does not match
+is `failed` without going out.
+
 `queue run` opens the link for every job, so a printer that was unplugged
 while the queue was running is found again when the next job starts.
+
+A job the operator cancelled stays `cancelled`, even when the session that
+was sending it ends in an error.
 
 A job that was left in `sending` -- the queue was killed, or the machine
 lost its power while the job was on its way -- is **not** printed again:
@@ -299,12 +308,24 @@ needed, this host took the reading that sends less:
   them in that order and waits for that `STATE`.  A `PROGRESS` frame may
   come before or after the `JOB_END`, the vectors differ, so the host takes
   it wherever it comes.
+- **The two sides of a page.**  The scope of the document says that each
+  side of a page is announced by a `PAGE` frame, and the golden vector
+  `job_cmyk_duplex.hex` shows one: a `PAGE` for the front, its swaths, a
+  `PAGE` for the back, its swaths.  The host reads the job that way: a
+  `PAGE` may come before the swaths of each side, every `PAGE` is checked
+  against the capabilities of the printer, and every swath is checked
+  against the `PAGE` of its own side.
 - **An error that aborts the job.**  The host stops the session, tells the
   printer to stop with a `CANCEL` for that job, and reports the code and the
   message.  The golden vector `errors.hex` shows the host cancelling after
-  an error that aborts a job.
+  an error that aborts a job.  The `CANCEL` goes out only after the
+  `JOB_START` did: a printer that never heard of the job has nothing to
+  cancel.
 - **The states.**  The host waits for the state `idle`.  A state `error` or
-  `offline` stops the session.
+  `offline` stops the session.  The state the host holds is the one the
+  printer sent last: the answer to the `COMMIT` counts, a state from before
+  the `COMMIT` does not, and `status` reports the state the printer sent
+  when it does not send one again.
 - **Unknown frames.**  A frame of a type the host does not know, and a
   `DEBUG` frame, are left alone.  Bytes that were skipped before the next
   magic are a warning: the stream is still readable and the job goes on.  A
