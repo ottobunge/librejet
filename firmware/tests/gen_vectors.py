@@ -88,6 +88,19 @@ def fail(message: str):
     raise SystemExit(f"gen_vectors.py: {message}")
 
 
+def difference(want: dict, got: dict) -> str:
+    """What differs between two bodies, in words."""
+    for key in want:
+        if key not in got:
+            return f"{key} is missing"
+        if want[key] != got[key]:
+            return f"{key} is {got[key]} and expected.json says {want[key]}"
+    for key in got:
+        if key not in want:
+            return f"{key} is not in expected.json"
+    return "the two are the same"
+
+
 def c_bytes(data: bytes, indent: str = "  ") -> str:
     """A C array initialiser for a byte string."""
     if not data:
@@ -125,7 +138,8 @@ def describe_frame(name: str, frame: "p.Frame", want: dict) -> dict:
         if capabilities is None:
             fail(f"{name}: the HELLO frame carries capabilities, expected.json has none")
         if p.decode_hello(frame.payload) != capabilities:
-            fail(f"{name}: the HELLO capabilities differ from expected.json")
+            fail(f"{name}: the HELLO capabilities differ from expected.json: "
+                 f"{difference(capabilities, p.decode_hello(frame.payload))}")
         # The document on the wire is the canonical JSON of expected.json; if it
         # is not, the vector and the JSON were written at different times.
         text = json.dumps(capabilities, separators=(",", ":"), sort_keys=False, ensure_ascii=False)
@@ -140,7 +154,8 @@ def describe_frame(name: str, frame: "p.Frame", want: dict) -> dict:
         body = p.decode_body(p.T_SWATH, frame.payload)
         want_body = want["body"]
         if {k: v for k, v in body.items() if k != "data"} != want_body:
-            fail(f"{name}: the SWATH header differs from expected.json")
+            fail(f"{name}: the SWATH header differs from expected.json: "
+                 f"{difference(want_body, {k: v for k, v in body.items() if k != 'data'})}")
         data = body["data"]
         digest = hashlib.sha256(data).hexdigest()
         if len(data) != want["data"]["bytes"] or digest != want["data"]["sha256"]:
@@ -154,7 +169,8 @@ def describe_frame(name: str, frame: "p.Frame", want: dict) -> dict:
     body = p.decode_body(frame.type, frame.payload)
     want_body = want["body"]
     if body != want_body:
-        fail(f"{name}: the {frame.name} body differs from expected.json")
+        fail(f"{name}: the {frame.name} body differs from expected.json: "
+             f"{difference(want_body, body)}")
 
     fields = []
     text = None
@@ -281,10 +297,14 @@ def main() -> int:
     parser.add_argument("--header", type=Path, required=True, help="the C header to write")
     args = parser.parse_args()
 
+    # The vectors are made first: when the bytes and the JSON disagree, the
+    # generator says so and writes nothing at all.
+    source = generate(args.golden)
+
     args.source.parent.mkdir(parents=True, exist_ok=True)
     args.header.parent.mkdir(parents=True, exist_ok=True)
     args.header.write_text(HEADER_TEXT, encoding="utf-8")
-    args.source.write_text(generate(args.golden), encoding="utf-8")
+    args.source.write_text(source, encoding="utf-8")
     print(f"wrote {args.source} and {args.header} from {args.golden}")
     return 0
 

@@ -57,3 +57,5 @@ add_test(NAME lpw1_golden_vectors COMMAND test_vectors)
 add_test(NAME lpw1_crosscheck
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/crosscheck.py
                  --reader $<TARGET_FILE:crosscheck_reader>)
+add_test(NAME lpw1_gen_vectors
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_gen_vectors.py)
