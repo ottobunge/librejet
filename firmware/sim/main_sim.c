@@ -21,6 +21,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 #include "lpw1.h"
 #include "sim.h"
@@ -194,17 +195,29 @@ int main(int argc, char **argv)
   parser.on_error = on_error;
   parser.user = &sim;
 
+  /* The bytes are read with read(2) and not with fread(3): fread waits for
+   * the whole buffer it was asked for, and the host sends a frame at a time.
+   */
   for (;;) {
-    size_t got = fread(chunk, 1, sizeof chunk, stdin);
+    ssize_t got = read(STDIN_FILENO, chunk, sizeof chunk);
     size_t offset = 0;
 
-    if (got == 0u) {
-      break;
+    if (got < 0) {
+      if (errno == EINTR) {
+        continue;
+      }
+      fprintf(stderr, "lpw1-sim: cannot read the standard input: %s\n", strerror(errno));
+      sim_free(&sim);
+      free(buffer);
+      return 1;
     }
-    while (offset < got) {
+    if (got == 0) {
+      break; /* the end of the stream */
+    }
+    while (offset < (size_t)got) {
       size_t consumed = 0;
 
-      lp_stream_feed(&parser, chunk + offset, got - offset, &consumed);
+      lp_stream_feed(&parser, chunk + offset, (size_t)got - offset, &consumed);
       if (consumed == 0u) {
         break; /* the buffer holds a frame that is not complete */
       }

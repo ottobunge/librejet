@@ -155,6 +155,15 @@ def test_the_printer_answers_the_probe_with_its_capabilities(binary, tmp_path):
     assert replies[0].payload == lpw1.encode_hello(capabilities())
 
 
+def test_the_printer_answers_before_the_host_sends_the_next_frame(binary, tmp_path):
+    """The printer answers a frame while the job is going on: it does not
+    wait for the end of the stream."""
+    with simulator.Simulator(capabilities(), tmp_path / "pages", binary=binary) as sim:
+        sim.send_frame(lpw1.T_HELLO)
+        replies = sim.drain(2.0)
+        assert [reply.type for reply in replies] == [lpw1.T_HELLO]
+
+
 def test_the_pages_of_the_golden_job_are_written_bit_for_bit(binary, tmp_path):
     """The pages the printer wrote are the pages the golden file was
     generated from."""
@@ -243,6 +252,7 @@ def test_the_printer_is_idle_again_after_the_commit(binary, tmp_path):
     assert states[-1]["state"] == lpw1.S_IDLE
     assert states[-1]["committed"] == 1
     assert states[-1]["job_id"] == 7
+    assert states[-1]["pages_completed"] == 1
     assert states[0]["state"] == lpw1.S_PRINTING
 
 

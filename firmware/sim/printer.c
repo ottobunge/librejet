@@ -235,8 +235,8 @@ static int sim_has_tray(sim_t *sim, uint8_t tray)
   if (tray == 0u) {
     return 1; /* 0 is the printer's default tray */
   }
-  if (!sim->have_capabilities) {
-    return 1;
+  if (!sim->have_capabilities || sim->tray_count == 0u) {
+    return 1; /* the document does not say which trays there are */
   }
   for (i = 0; i < sim->tray_count; i++) {
     if (sim->trays[i] == tray) {
@@ -288,10 +288,9 @@ static void sim_read_capabilities(sim_t *sim)
   }
 
   value = json_member(root, "duplex");
-  sim->duplex = !(json_is_bool(value) && !json_bool(value));
-  if (!json_is_bool(value) && value != NULL && !json_is_object(value)) {
-    sim->duplex = 0;
-  }
+  /* The printer can print the back side when the document says so with an
+   * object (docs/PROTOCOL.md, PAGE: `duplex` is false or an object). */
+  sim->duplex = json_is_object(value) ? 1 : 0;
 
   value = json_member(root, "planes_interleaved");
   sim->planes_interleaved = json_is_bool(value) ? json_bool(value) : 1;
@@ -539,7 +538,7 @@ static void sim_on_page(sim_t *sim, const lp_frame_t *frame)
     sim_fail_job(sim, LP_E_UNSUPPORTED, "a plane of the page is not installed");
     return;
   }
-  if (sim->have_capabilities) {
+  if (sim->have_capabilities && sim->page_width_px > 0u) {
     if (header.width_px == 0u || header.width_px > sim->page_width_px) {
       sim_fail_job(sim, LP_E_UNSUPPORTED, "width_px out of range");
       return;
@@ -692,9 +691,13 @@ static void sim_on_cancel(sim_t *sim, const lp_frame_t *frame)
 /* The bytes of a plane: the rows the printer received, from the first one. */
 static const uint8_t *sim_plane_bytes(const sim_page_t *page, int plane, size_t *len)
 {
+  static const uint8_t empty[1] = { 0 };
   uint32_t rows = page->rows_done - page->first_row;
 
   *len = (size_t)rows * page->row_bytes;
+  if (page->planes[plane].bytes == NULL) {
+    return empty; /* the page got no swath at all */
+  }
   return page->planes[plane].bytes + (size_t)page->first_row * page->row_bytes;
 }
 
@@ -904,8 +907,10 @@ static void sim_on_commit(sim_t *sim, const lp_frame_t *frame)
       return;
     }
   }
-  sim_drop_pages(sim);
+  /* The state is sent before the pages are given back: it says how many
+   * pages were committed. */
   sim_send_state(sim, LP_S_IDLE, 1);
+  sim_drop_pages(sim);
 }
 
 /* ---- the printer -------------------------------------------------------------- */
