@@ -350,6 +350,10 @@ static void sim_page_free(sim_page_t *page)
     page->planes[p].len = 0;
     page->planes[p].cap = 0;
   }
+  free(page->swaths);
+  page->swaths = NULL;
+  page->swath_count = 0;
+  page->swath_cap = 0;
 }
 
 static void sim_drop_pages(sim_t *sim)
@@ -421,6 +425,30 @@ static int sim_page_reserve(sim_page_t *page, uint32_t rows)
       plane->len = need;
     }
   }
+  return 1;
+}
+
+/* Keep the swath and the digest of its data: the digest is the one of the
+ * protocol (protocol/lpw1.py, data_digest). */
+static int sim_page_add_swath(sim_page_t *page, const lp_swath_t *swath)
+{
+  sim_swath_t *entry;
+
+  if (page->swath_count == page->swath_cap) {
+    size_t next = (page->swath_cap == 0u) ? 8u : page->swath_cap * 2u;
+    sim_swath_t *grown = realloc(page->swaths, next * sizeof *grown);
+
+    if (grown == NULL) {
+      return 0;
+    }
+    page->swaths = grown;
+    page->swath_cap = next;
+  }
+  entry = &page->swaths[page->swath_count];
+  entry->row = swath->row;
+  entry->rows = swath->rows;
+  lp_sha256_hex(swath->data, swath->data_len, entry->digest);
+  page->swath_count++;
   return 1;
 }
 
@@ -644,6 +672,10 @@ static void sim_on_swath(sim_t *sim, const lp_frame_t *frame)
   if (row + rows > page->rows_done) {
     page->rows_done = row + rows;
   }
+  if (!sim_page_add_swath(page, &swath)) {
+    sim_fail_job(sim, LP_E_MEMORY, "out of memory");
+    return;
+  }
 
   sim->outstanding++;
   if (sim->outstanding >= SIM_WINDOW_SWATHS) {
@@ -811,6 +843,7 @@ static int sim_write_json(sim_t *sim)
     uint32_t rows = page->rows_done - page->first_row;
     size_t len = 0;
     uint8_t *bytes = sim_page_bytes(page, &len);
+    size_t s;
     int p;
 
     if (bytes == NULL) {
@@ -833,6 +866,21 @@ static int sim_write_json(sim_t *sim)
     fprintf(file, "   \"width_px\": %u,\n", page->width_px);
     fprintf(file, "   \"height_px\": %u,\n", page->height_px);
     fprintf(file, "   \"rows\": %u,\n", rows);
+    fprintf(file, "   \"swaths\": [\n");
+    for (s = 0; s < page->swath_count; s++) {
+      const sim_swath_t *swath = &page->swaths[s];
+
+      fprintf(file,
+              "    {\"row\": %u, \"rows\": %u, \"digest\": {\"bytes\": %lu, \"sha256\": \"%s\"}}",
+              swath->row, swath->rows,
+              (unsigned long)((size_t)swath->rows * page->plane_count * page->row_bytes),
+              swath->digest);
+      if (s + 1u < page->swath_count) {
+        fprintf(file, ",");
+      }
+      fprintf(file, "\n");
+    }
+    fprintf(file, "   ],\n");
     fprintf(file, "   \"planes\": [\n");
     for (p = 0; p < page->plane_count; p++) {
       size_t plane_len = 0;

@@ -217,7 +217,8 @@ On the `COMMIT` of a job the simulator writes what it was given:
   `page-<page>-side-<side>-<plane>.pbm`;
 * a JSON file, `pages.json`, with the pages and the digest of what was
   printed: the number of bytes and their SHA-256, the shape the protocol uses
-  (`protocol/lpw1.py`, `data_digest`).
+  (`protocol/lpw1.py`, `data_digest`).  It holds the digest of every swath,
+  of every plane, of every page and of the whole job.
 
 The image of a side holds the rows the printer received, from the first one to
 the last one; a row that was never received is blank.

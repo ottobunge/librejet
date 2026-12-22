@@ -30,6 +30,13 @@ typedef struct {
   size_t   cap;     /* the room of the buffer */
 } sim_plane_t;
 
+/* One swath that was received: where it was and what it held. */
+typedef struct {
+  uint32_t row;
+  uint32_t rows;
+  char     digest[65]; /* the SHA-256 of the data of the swath, in hex */
+} sim_swath_t;
+
 /* One side of one page: what the printer was told, and what it received. */
 typedef struct {
   uint32_t    page_no;
@@ -45,6 +52,9 @@ typedef struct {
   int         have_rows;
   int         interleaved; /* the planes of a swath are interleaved row by row */
   sim_plane_t planes[SIM_MAX_PLANES];
+  sim_swath_t *swaths;   /* the swaths that were received, in order */
+  size_t      swath_count;
+  size_t      swath_cap;
 } sim_page_t;
 
 /* The printer itself. */

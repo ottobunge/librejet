@@ -199,6 +199,22 @@ def test_the_pages_of_the_golden_job_are_written_bit_for_bit(binary, tmp_path):
     assert document["digest"] == lpw1.data_digest(b"".join(rasters))
 
 
+def test_the_digest_of_the_swaths_is_the_digest_of_the_golden_file(binary, tmp_path):
+    """The digest of the data of a swath is the one the golden file records:
+    the printer received the bytes of the vector, bit for bit."""
+    frames = golden_frames("job_k_simplex")
+    out = tmp_path / "pages"
+    run_job(binary, out, host_frames(frames))
+
+    expected = json.loads((GOLDEN / "expected.json").read_text(encoding="utf-8"))
+    wanted = [frame["data"] for frame in expected["job_k_simplex.hex"]["frames"] if "data" in frame]
+    assert wanted, "the golden file holds no digest"
+
+    document = json.loads((out / "pages.json").read_text(encoding="utf-8"))
+    swaths = document["pages"][0]["swaths"]
+    assert [swath["digest"] for swath in swaths] == wanted
+
+
 def test_the_pages_of_the_golden_cmyk_job_are_written_bit_for_bit(binary, tmp_path):
     """The four planes of a page, and the two sides of it, are written too."""
     frames = golden_frames("job_cmyk_duplex")
