@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+from pathlib import Path
 
 import pytest
 import fakeprinter
@@ -57,6 +58,32 @@ def wait_for(printer, name: str, timeout: float = 5.0) -> bool:
             return True
         time.sleep(0.001)
     return False
+
+
+def golden(root, name: str) -> bytes:
+    """The bytes of a recorded conversation in `protocol/golden/`."""
+    path = Path(root) / "protocol" / "golden" / name
+    lines = path.read_text().splitlines()
+    return bytes.fromhex("".join(line[10:].replace(" ", "") for line in lines if line.strip()))
+
+
+def golden_job(root, name: str) -> bytes:
+    """The frames the host sends in a recorded conversation.
+
+    A recording holds both sides: the frames the host sends are the ones
+    the job is made of.
+    """
+    out = bytearray()
+    for frame in lpw1.iter_frames(golden(root, name)):
+        if frame.type in (
+            lpw1.T_JOB_START,
+            lpw1.T_PAGE,
+            lpw1.T_SWATH,
+            lpw1.T_JOB_END,
+            lpw1.T_COMMIT,
+        ):
+            out += lpw1.encode(frame.type, frame.payload)
+    return bytes(out)
 
 
 WINDOW_JOB = fakeprinter.a_job(rows=8, swaths=40)
@@ -280,7 +307,8 @@ def test_a_cancel_stops_the_job():
     assert "COMMIT" not in printer.names()
 
 
-def test_a_cancel_before_the_job_starts_sends_the_cancel_frame():
+def test_a_cancel_before_the_job_starts_sends_no_cancel_frame():
+    """A printer that never heard of the job has nothing to cancel."""
     printer = fakeprinter.FakePrinter()
     link = MemoryLink()
     printer.start(link)
@@ -291,7 +319,18 @@ def test_a_cancel_before_the_job_starts_sends_the_cancel_frame():
     finally:
         printer.stop()
     assert result.state == "cancelled"
-    assert printer.names() == ["HELLO", "CANCEL"]
+    assert printer.names() == ["HELLO"]
+
+
+def test_a_job_with_two_sides_of_a_page_is_sent(root, cmyk):
+    """A PAGE header announces each side of a page, the document says."""
+    job = golden_job(root, "job_cmyk_duplex.hex")
+    printer = fakeprinter.FakePrinter(fakeprinter.capabilities_for(cmyk, duplex=True))
+    result = send(job, printer, timeout=5.0)
+    assert result.state == "done"
+    assert printer.names().count("PAGE") == 2
+    assert printer.names().count("SWATH") == 4
+    assert printer.names()[-2:] == ["JOB_END", "COMMIT"]
 
 
 def test_a_printer_that_says_nothing_times_out():
@@ -449,3 +488,19 @@ def test_the_status_command_says_what_the_printer_is(tmp_path, monkeypatch, mono
     out = capsys.readouterr().out
     assert "librejet-a4-mono" in out
     assert "4961x7016" in out
+
+
+def test_the_status_command_says_the_state_the_printer_already_sent(
+    tmp_path, monkeypatch, mono, capsys
+):
+    """A printer that says its state before it answers the probe."""
+    printer = fakeprinter.FakePrinter(fakeprinter.capabilities_for(mono), state_first=True)
+    link = MemoryLink()
+    printer.start(link)
+    monkeypatch.setattr(cli, "open_link", lambda args: link)
+    try:
+        done = cli.main(["status"])
+    finally:
+        printer.stop()
+    assert done == 0
+    assert "state printing" in capsys.readouterr().out

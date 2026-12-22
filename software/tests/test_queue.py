@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -234,6 +236,63 @@ def test_a_job_that_is_being_sent_can_be_cancelled(tmp_path, mono_job):
     record = queue.add(mono_job, "librejet-a4-mono")
     queue.set_state(record.id, "sending")
     assert queue.cancel(record.id).state == "cancelled"
+
+
+def test_a_job_the_operator_cancelled_stays_cancelled(tmp_path, monkeypatch, mono, mono_job):
+    """The record of a job the operator cancelled does not become failed."""
+    directory = tmp_path / "queue"
+    queue = Queue(directory)
+    record = queue.add(mono_job, "librejet-a4-mono")
+
+    printer = fakeprinter.FakePrinter(
+        fakeprinter.capabilities_for(mono), stop_after="COMMIT"
+    )
+    link = MemoryLink()
+    printer.start(link)
+
+    def cancel_when_the_commit_is_away() -> None:
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            if "COMMIT" in printer.names():
+                queue.cancel(record.id)
+                return
+            time.sleep(0.001)
+
+    thread = threading.Thread(target=cancel_when_the_commit_is_away, daemon=True)
+    thread.start()
+    monkeypatch.setattr(cli, "open_link", lambda args: link)
+    try:
+        done = cli.main(["queue", "run", "--dir", str(directory), "--timeout", "0.5"])
+    finally:
+        printer.stop()
+        thread.join(timeout=5.0)
+    assert done == 1
+    assert queue.get(record.id).state == "cancelled"
+
+
+def test_a_job_is_checked_against_the_profile_of_its_record(
+    tmp_path, monkeypatch, mono, mono_job
+):
+    """The profile in the record is used when the job is served."""
+    directory = tmp_path / "queue"
+    queue = Queue(directory)
+    record = queue.add(mono_job, "librejet-a4-mono")
+    path = directory / f"{record.id}.json"
+    data = json.loads(path.read_text())
+    data["profile"] = "no-such-machine"
+    path.write_text(json.dumps(data))
+
+    printer = fakeprinter.FakePrinter(fakeprinter.capabilities_for(mono))
+    link = MemoryLink()
+    printer.start(link)
+    monkeypatch.setattr(cli, "open_link", lambda args: link)
+    try:
+        done = cli.main(["queue", "run", "--dir", str(directory)])
+    finally:
+        printer.stop()
+    assert done == 1
+    assert queue.get(record.id).state == "failed"
+    assert printer.names() == []  # nothing went out
 
 
 def test_the_queue_finds_the_printer_again_after_a_failure(
