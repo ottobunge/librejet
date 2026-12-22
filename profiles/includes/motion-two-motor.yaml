@@ -22,9 +22,9 @@ kinematics:
       rail_mounting_holes: 13          # (370 - 2 x 35) / 25 + 1
       gantry:
         motor_pulley_from_end_mm: 27   # the motor pulley's axis inboard of the beam's end: half the motor's 42.3 and 6 of plate
-        idler_from_end_mm: 5           # the idler's axis inboard of the other end, as far out as its mount's leaf allows
-        belt_line_from_rail_mm: 26     # the belt's centre line outboard of the rail's: half the carriage's 34 flange, 1.5 clear, the belt's 7.5 over the pitch circle
-        belt_below_beam_mm: 17         # the belt's centre plane under the beam: the mount's 3 plate, the 2 pilot, 0.5 clear, the pulley's 11.5 to its hub end
+        idler_from_end_mm: 9           # the idler's axis inboard of the other end: the belt's 7.59 over its wrap and 1.41 clear of the idler mount's leaf
+        belt_line_from_rail_mm: 29     # the belt's centre line outboard of the rail's: half the carriage's 34 flange, 4.5 clear, the belt's 7.5 over the pitch circle; the 4.5 take the motor's inboard screws clear of the beam's side face
+        belt_over_beam_mm: 11          # the belt's centre plane over the beam's bottom face: the pulley's 11.5 to its hub end, 0.5 clear and the 2 pilot boss, less the mount's 3 plate
         mount_plate_mm: 3              # the printed motor and idler mounts' plate
         mount_drop_mm: 0               # ... and how far it hangs under the beam's bottom face
         confidence: assumption
