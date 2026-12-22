@@ -1058,6 +1058,7 @@ static void test_stream_counts_the_places_in_the_stream(void)
   size_t len = 0;
   uint8_t garbage[19];
   uint8_t whole[128];
+  size_t whole_len = 0;
   uint8_t stream_buf[256];
   collector_t seen;
   lp_stream_t parser;
@@ -1068,6 +1069,7 @@ static void test_stream_counts_the_places_in_the_stream(void)
                                raw, sizeof raw, &len), LP_OK);
   memcpy(whole, garbage, sizeof garbage);
   memcpy(whole + sizeof garbage, raw, len);
+  whole_len = sizeof garbage + len;
 
   memset(&seen, 0, sizeof seen);
   lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
@@ -1076,9 +1078,10 @@ static void test_stream_counts_the_places_in_the_stream(void)
   parser.user = &seen;
 
   /* the stream is fed in pieces: the places it reports must not depend on
-     the sizes of the feeds */
-  for (i = 0; i < sizeof whole; i += 7u) {
-    size_t chunk = (sizeof whole - i < 7u) ? sizeof whole - i : 7u;
+     the sizes of the feeds.  Only the bytes that were written are fed: the
+     rest of the buffer is not part of the stream. */
+  for (i = 0; i < whole_len; i += 7u) {
+    size_t chunk = (whole_len - i < 7u) ? whole_len - i : 7u;
     CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk, NULL), LP_OK);
   }
   if (seen.count != 1u) {
