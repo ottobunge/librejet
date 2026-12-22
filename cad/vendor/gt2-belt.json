@@ -19,6 +19,7 @@
   {"command": "solid.cylinder", "params": {"diameter": "2 * ROUT", "height": "BW", "base": ["0 mm", "0 mm", "-BW / 2"], "body_name": "belt"}},
   {"command": "solid.cylinder", "params": {"diameter": "2 * RIN", "height": "BW + 2 mm", "base": ["0 mm", "0 mm", "-BW / 2 - 1 mm"], "operation": "cut", "targets": ["belt"]}},
   {"command": "solid.cylinder", "params": {"diameter": "2 * ROUT", "height": "BW", "base": ["SPAN", "0 mm", "-BW / 2"], "operation": "join", "targets": ["belt"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "2 * RIN", "height": "BW + 2 mm", "base": ["SPAN", "0 mm", "-BW / 2 - 1 mm"], "operation": "cut", "targets": ["belt"]}},
   {"command": "solid.box", "params": {"length": "SPAN", "width": "T", "height": "BW", "corner": ["0 mm", "RIN", "-BW / 2"], "operation": "join", "targets": ["belt"]}},
   {"command": "solid.box", "params": {"length": "SPAN", "width": "T", "height": "BW", "corner": ["0 mm", "-RIN - T", "-BW / 2"], "operation": "join", "targets": ["belt"]}},
   {"command": "appearance.assign", "params": {"bodies": ["belt"], "color": "#222222"}},
