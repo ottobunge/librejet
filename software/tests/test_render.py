@@ -294,22 +294,27 @@ def write_tiff(
     photometric: int = 1,
     rows_per_strip: int | None = None,
     big_endian: bool = False,
+    offsets: list[int] | None = None,
 ) -> Path:
     """Write a small TIFF for the reader tests.
 
     Only the tags the reader needs are written, so a test can change one of
-    them and see the reader refuse the file.
+    them and see the reader refuse the file.  The offsets of the strips may be
+    given, so a test can point a strip past the end of the file.
     """
     endian = ">" if big_endian else "<"
     rows_per_strip = rows_per_strip or height
-    offsets: list[int] = []
     counts: list[int] = []
-    position = 0
-    for start in range(0, len(rows), rows_per_strip):
-        chunk = rows[start : start + rows_per_strip]
-        offsets.append(8 + position)
-        counts.append(sum(len(row) for row in chunk))
-        position += counts[-1]
+    if offsets is None:
+        offsets = []
+        position = 0
+        for start in range(0, len(rows), rows_per_strip):
+            chunk = rows[start : start + rows_per_strip]
+            offsets.append(8 + position)
+            counts.append(sum(len(row) for row in chunk))
+            position += counts[-1]
+    else:
+        counts = [sum(len(row) for row in rows)]
 
     tags = [
         (256, 3, 1, [width]),
@@ -424,11 +429,32 @@ def test_the_reader_refuses_more_than_one_sample_naming_the_tag(tmp_path):
 
 
 def test_the_reader_refuses_a_file_that_is_not_a_tiff(tmp_path):
-    """A file that is not a TIFF is refused."""
+    """A file that is not a TIFF is refused, and the message says why."""
     path = tmp_path / "not.tif"
     path.write_bytes(b"not a TIFF at all")
-    with pytest.raises(RenderError):
+    with pytest.raises(RenderError) as error:
         read_tiff(path)
+    assert "not a TIFF" in str(error.value)
+
+
+def test_the_reader_refuses_a_truncated_file(tmp_path):
+    """A file that is cut off is refused, and the message says where."""
+    path = a_tiff(tmp_path)
+    cut = tmp_path / "cut.tif"
+    cut.write_bytes(path.read_bytes()[:20])
+    with pytest.raises(RenderError) as error:
+        read_tiff(cut)
+    assert "cut off" in str(error.value)
+
+
+def test_the_reader_refuses_a_strip_past_the_end_of_the_file(tmp_path):
+    """A strip that lies past the end of the file is refused."""
+    path = write_tiff(
+        tmp_path / "past.tif", 8, 4, [bytes(1) for _ in range(4)], offsets=[4096]
+    )
+    with pytest.raises(RenderError) as error:
+        read_tiff(path)
+    assert "the strip at 4096" in str(error.value)
 
 
 # ---- the shift ---------------------------------------------------------------

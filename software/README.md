@@ -69,6 +69,11 @@ from .render_cli import add_command as add_render_command
 add_render_command(commands)
 ```
 
+That line adds the two commands to the parser, but it does not run them:
+`cli.main()` hands every parsed argument to the `print` command, so the two
+new commands have to be sent to `render_cli.main` as well.  Until that is
+done they are run through their own module, as the examples above show.
+
 | Module | What it does |
 |---|---|
 | `librejet.render` | renders the pages with Ghostscript, reads its separations, shifts a plane |
@@ -133,6 +138,16 @@ gives 0.438 in the black plane and nothing in the other three.
 The bands are wide enough for two versions: the continuous integration runs
 Ubuntu's Ghostscript 10.06.0, and the tests hold there as well.
 
+The separation stays Ghostscript's, and that has a consequence: the black of
+an RGB page is a rich black, so the black text of such a page is separated
+into all four inks and not into the black one alone (measured on 10.08.0 at
+150 dpi: one line of Helvetica 36 gives 1926 cyan, 1754 magenta, 1763 yellow
+and 2490 black ink pixels).  Text in the default grey of a PDF stays in the
+black plane.  `-dBlackText=true` is no way out of it: it turns a 50% or a 25%
+grey text into solid black (measured: 1318 black ink pixels become 2982).
+Moving the separation into the host software is later work; until then this is
+what the printer gets.
+
 ### The page size
 
 A page is printed at its own size.  It is neither scaled nor placed on
@@ -153,8 +168,8 @@ change in `librejet/job.py`, which builds one page into one job.
 
 The heads of the CMYK carriage do not print in one column, so every plane
 may need a shift of whole pixels before the job is built.  The shift is
-given in pixels at the print resolution, and the page is printed from the
-plane that was shifted:
+given in pixels at the print resolution, and the job is built from the planes
+that were shifted:
 
 ```sh
 python3 -m librejet.render_cli render-print PAGE.pdf --profile librejet-a4-cmyk \
@@ -162,7 +177,9 @@ python3 -m librejet.render_cli render-print PAGE.pdf --profile librejet-a4-cmyk 
 ```
 
 An ink may also be given a shift down as well as to the right, as
-`C=+2 -1`.  Without the option no plane is shifted, and the command says so:
+`C=+2 -1`.  The ink that falls off the page is lost: a plane is shifted, it
+is never made larger.  Without the option no plane is shifted, and the
+command says so:
 
 ```
 registration: C=0,0 M=0,0 Y=0,0 K=0,0 (no --registration given, so no plane
