@@ -53,26 +53,17 @@ arguments, so no shell is involved.
 
 ```sh
 export PYTHONPATH="$PWD/software/src"
-python3 -m librejet.render_cli render PAGE.pdf --out-dir pages/
-python3 -m librejet.render_cli render PAGE.pdf --out-dir pages/ --cmyk
-python3 -m librejet.render_cli render-print PAGE.pdf --profile librejet-a4-mono --out job.lpw
-python3 -m librejet.render_cli render-print PAGE.pdf --profile librejet-a4-cmyk --out job.lpw \
+python3 -m librejet render PAGE.pdf --out-dir pages/
+python3 -m librejet render PAGE.pdf --out-dir pages/ --cmyk
+python3 -m librejet render-print PAGE.pdf --profile librejet-a4-mono --out job.lpw
+python3 -m librejet render-print PAGE.pdf --profile librejet-a4-cmyk --out job.lpw \
     --registration C=+2,M=-1
 ```
 
-The two commands are added to the command line of `librejet` by one line in
-`librejet/cli.py`, next to the `print` command:
-
-```python
-from .render_cli import add_command as add_render_command
-...
-add_render_command(commands)
-```
-
-That line adds the two commands to the parser, but it does not run them:
-`cli.main()` hands every parsed argument to the `print` command, so the two
-new commands have to be sent to `render_cli.main` as well.  Until that is
-done they are run through their own module, as the examples above show.
+The two commands are on the command line of `librejet`, next to `print`:
+`librejet/cli.py` adds them to its parser with `add_command` and hands their
+arguments to `render_cli.main`, which parses and runs them. They also run on
+their own, through `python3 -m librejet.render_cli`.
 
 | Module | What it does |
 |---|---|
@@ -172,7 +163,7 @@ given in pixels at the print resolution, and the job is built from the planes
 that were shifted:
 
 ```sh
-python3 -m librejet.render_cli render-print PAGE.pdf --profile librejet-a4-cmyk \
+python3 -m librejet render-print PAGE.pdf --profile librejet-a4-cmyk \
     --out job.lpw --registration C=+2,M=-1,Y=0,K=0
 ```
 

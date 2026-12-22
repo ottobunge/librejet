@@ -24,6 +24,9 @@ from .render import RenderError, check_page_size, render_pages, separate_pages, 
 #: The inks a registration can name.
 INKS = ("C", "M", "Y", "K")
 
+#: The commands this module adds, by the name the parser gives them.
+RENDER_COMMANDS = ("render", "render-print")
+
 
 def build_parser() -> argparse.ArgumentParser:
     """The command line of the render commands on their own."""

@@ -35,6 +35,15 @@ The licence of that download is not established, so the footprint file itself is
 redistributed here; only the positions it records for the connector are, as numbers.
 They still have to be checked against the Molex drawing before a PCB is made.
 
+## Ghostscript
+
+The host software renders PDF and PostScript pages with Ghostscript
+(<https://www.ghostscript.com/>, GNU Affero General Public License, version 3 or
+later).  It is not redistributed here and nothing of it is copied into this
+repository: `software/src/librejet/render.py` runs the program installed on the
+machine as a separate process, with a list of arguments.  `flake.nix` names the
+package of Nixpkgs for the development environment.
+
 ## Solidcraft
 
 The CAD is modelled with Solidcraft CLI (<https://github.com/tangency-labs/solidcraft>,

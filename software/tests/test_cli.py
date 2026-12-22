@@ -2,14 +2,22 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pdfpages
 import pages
+import pytest
 from librejet.lpw1 import lpw1
 
 SRC = Path(__file__).resolve().parent.parent / "src"
+
+needs_gs = pytest.mark.skipif(shutil.which("gs") is None, reason="ghostscript not available")
+
+# The rectangle of the test pages: one inch from the top left corner.
+RECT = (72.0, 72.0, 100.0, 100.0)
 
 
 def run(*args: str) -> subprocess.CompletedProcess:
@@ -150,4 +158,31 @@ def test_the_command_line_refuses_a_job_id_outside_the_protocol_range(tmp_path):
     done = run("print", str(page), "--profile", "librejet-a4-mono", "--job-id", "-1", "--dry-run")
     assert done.returncode == 1
     assert done.stderr.startswith("librejet: ")
+    assert "Traceback" not in done.stderr
+
+
+def test_the_render_commands_are_on_the_command_line():
+    """`librejet --help` names `render` and `render-print`, and each has its own help."""
+    done = run("--help")
+    assert done.returncode == 0, done.stderr
+    assert "render-print" in done.stdout and "write the pages of a PDF" in done.stdout
+    done = run("render", "--help")
+    assert done.returncode == 0, done.stderr
+    assert "--out-dir" in done.stdout and "--cmyk" in done.stdout
+    done = run("render-print", "--help")
+    assert done.returncode == 0, done.stderr
+    assert "--registration" in done.stdout
+
+
+@needs_gs
+def test_render_print_runs_from_the_command_line(tmp_path):
+    """A PDF goes in and a job the reference codec reads comes out, all through `librejet`."""
+    path = pdfpages.write_pdf(
+        tmp_path / "a4.pdf", [(pdfpages.A4_PT, pdfpages.rectangle(*RECT))]
+    )
+    out = tmp_path / "job.lpw"
+    done = run("render-print", str(path), "--profile", "librejet-a4-mono", "--out", str(out))
+    assert done.returncode == 0, done.stderr
+    names = [frame.name for frame in lpw1.iter_frames(out.read_bytes())]
+    assert names[0] == "JOB_START" and names[-2:] == ["JOB_END", "COMMIT"]
     assert "Traceback" not in done.stderr
