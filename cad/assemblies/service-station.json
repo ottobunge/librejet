@@ -5,14 +5,15 @@
   "The service station with the carriage assembly docked against it: the station body, the lifting carrier with one docking cap, one seal ring and one spit tray per head of the profile, one wiper blade across all the heads, the MG90S that lifts the carrier, and the carriage with its cartridges parked over the caps.",
   "The station body is drawn in the frame of the outer head, with the carriage parked, so it is inserted where it is. The carrier, the caps, the seal rings and the trays are drawn about the middle of that head's nozzle plate, so each of them is moved out to it. The carriage is built with each head's nozzle plate at the same place along x as the outer head's docked one, about the middle of its row of heads, so it is only moved along y, until its first head lies over the outer head. Nothing is turned: the station's frame has x along the scan axis from the platen toward the rest of the station, as the carriage's has.",
   "The carrier is drawn capped: raised 1 mm, each seal ring on its nozzle plate. The blade sits in the spine's slot, its wiping face toward the platen, held by the grub screws. The servo hangs under the station's plate with its horn's pin under the carrier's tab, 0.05 short of touching it.",
-  "The build fails if the station and the docked carriage share volume, if the carrier and the station body do, if a cap, its seal, a tray or the blade shares volume with anything, or if the servo touches the carrier. The one pair it allows is the cartridge's own: its nozzle assembly is inside the envelope of its body, which the carriage assembly allows for the same reason."
+  "The build fails if the station and the docked carriage share volume, if the carrier and the station body do, if a cap, its seal, a tray or the blade shares volume with anything, or if the servo touches the carrier. The one pair it allows is the cartridge's own: its nozzle assembly is inside the envelope of its body, which the carriage assembly allows for the same reason.",
+  "The cut-servo view is looked at from inboard of its cut, 130 degrees round from +x toward +y and 30 degrees above, from 61.5 mm. Its camera is set to what the cut keeps, which is the same in both profiles, so that it fills 90 per cent of the frame in each direction."
  ],
  "interference_allowed": [["hp45_body", "hp45_nozzle_assembly"]],
  "see_through": ["carriage_docked"],
  "views": [
   {"name": "cut-along", "section": "y=0"},
   {"name": "cut-across", "section": "x={CAP_X}"},
-  {"name": "cut-servo", "section": "y=-{SOFF}"}
+  {"name": "cut-servo", "section": "y=-{SOFF}", "camera": {"target": [9.8943, -39.9949, -18.9375], "yaw": -3.839724, "pitch": 0.523599, "distance": 61.4565}}
  ],
  "commands": [
   {"command": "component.create", "params": {"name": "service_station_asm", "activate": true}},
