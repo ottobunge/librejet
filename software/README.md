@@ -1,8 +1,8 @@
 # The host software
 
-The host side of LibreJet: it turns a page raster into the framed LPW-1 stream
-a printer takes.  It writes no USB traffic and no PDF; it stops at the bytes on
-the wire.
+The host side of LibreJet: it turns a page raster, or the pages of a PDF or a
+PostScript file, into the framed LPW-1 stream a printer takes.  It writes no USB
+traffic; it stops at the bytes on the wire.
 
 ```sh
 export PYTHONPATH="$PWD/software/src"
@@ -28,6 +28,8 @@ exceed the rows the head fires in one pass; the default is the head's own.
 | `librejet.swath` | cuts a page into swaths and packs the planes of a band |
 | `librejet.machine` | the machine profile: page size, heads, plane sets, swath height |
 | `librejet.job` | the frames of a job: `JOB_START`, `PAGE`, `SWATH`..., `JOB_END`, `COMMIT` |
+| `librejet.render` | renders the pages of a PDF or a PostScript file with Ghostscript, run as a separate program, and separates the colours into one page per ink |
+| `librejet.render_cli` | the `render` and `render-print` commands |
 | `librejet.cli` | the command line |
 
 The payloads are built by the reference codec in `protocol/lpw1.py`, which is
