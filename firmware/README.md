@@ -191,3 +191,91 @@ checksum of a frame covers the header *and* the payload (`:49`), and a
 * `validate_capabilities()`, `validate_page()` and `validate_swath()` of the
   reference have no C counterpart yet: they need the capabilities document
   and belong with the printer side.
+
+## The simulator
+
+`firmware/sim/` holds `lpw1-sim`, the printer's end of the wire: the bytes it
+reads on its standard input are what the printer would receive, and the bytes
+it writes on its standard output are what the printer would send.  It is built
+from the protocol library of this firmware, so the host software is tested
+against the codec the printer uses and not against a copy of it.
+
+```sh
+cmake -S firmware -B build/fw-sim -DCMAKE_BUILD_TYPE=Debug -DLP_PLATFORM=host
+cmake --build build/fw-sim --target lpw1-sim
+build/fw-sim/lpw1-sim --capabilities capabilities.json --out pages/
+```
+
+`--capabilities` is the capabilities document of the printer, as JSON: the
+answer of the printer to the probe of the host is that document, byte for
+byte.  `--out` is the directory the pages are written to; the simulator makes
+it when it is not there.
+
+On the `COMMIT` of a job the simulator writes what it was given:
+
+* one binary PBM (P4) file per plane of every side of every page, named
+  `page-<page>-side-<side>-<plane>.pbm`;
+* a JSON file, `pages.json`, with the pages and the digest of what was
+  printed: the number of bytes and their SHA-256, the shape the protocol uses
+  (`protocol/lpw1.py`, `data_digest`).  It holds the digest of every swath,
+  of every plane, of every page and of the whole job.
+
+The image of a side holds the rows the printer received, from the first one to
+the last one; a row that was never received is blank.
+
+`software/tests/test_simulator.py` drives it with the reference codec: the
+golden vectors of `protocol/golden/` are fed to it frame by frame, and the
+pages it writes are compared with the pages the vectors were generated from,
+bit for bit.  Where there is no cmake or no C compiler the test is skipped and
+the reason is printed.
+
+| Path | What |
+|---|---|
+| `sim/main_sim.c` | the program: the arguments, the stream reader, the standard output |
+| `sim/printer.c` | the printer: the rules, the pages, the digest |
+| `sim/json.c`, `sim/json.h` | the JSON reader of the capabilities document |
+| `sim/sim.h` | what the printer holds |
+
+The simulator links `tests/sha256.c`, the SHA-256 of the tests, to write the
+digest of a page; the protocol library itself has no use for one.
+
+### What this printer reads where the protocol leaves a rule open
+
+`docs/PROTOCOL.md` lists what LPW-1 does not settle.  A printer has to read
+something into every one of those.  What the simulator reads is here, with the
+place of the code; the numbers are the open questions of the document.
+
+| The question | What the simulator reads | Where |
+|---|---|---|
+| 1, the transport | the standard input and the standard output of the program | `sim/main_sim.c` |
+| 2, the job state machine | the printer holds one job: `JOB_START` opens it, `COMMIT` closes it, `CANCEL` drops it; a frame of another job is refused with E_PROTOCOL | `sim/printer.c`, `sim_on_job_start`, `sim_on_commit`, `sim_on_cancel` |
+| 3, when frames are sent | the printer says that it is printing when the job starts, reports its progress at the `JOB_END`, and says that it is idle again after the `COMMIT` or the `CANCEL` | `sim/printer.c`, `sim_on_job_start`, `sim_on_job_end`, `sim_on_commit`, `sim_on_cancel` |
+| 4, the meaning of the states | `state` is idle, printing or error; `tray` is the tray of the page; `media` is 0; `duplex` is 1 when the capabilities allow the back side; `media_present` is 1 while the printer is printing; `cover_open` is 0; `committed` is 1 after the commit; `job_id` is the job; `pages_completed` counts the pages of the job; `error_code` is the code of the last error | `sim/printer.c`, `sim_send_state` |
+| 5, the flow control | the printer answers with a `DATA_ACK` when the window is full: sixteen swaths of the job since the last `DATA_ACK` | `sim/printer.c`, `sim_on_swath`, `SIM_WINDOW_SWATHS` |
+| 6, `JOB_END`, `COMMIT` and `CANCEL` | the `JOB_END` is answered with a `PROGRESS`, the `COMMIT` with a `STATE` that says the printer is idle and that the job is committed, the `CANCEL` with a `STATE` that says the printer is idle | `sim/printer.c`, `sim_on_job_end`, `sim_on_commit`, `sim_on_cancel` |
+| 7, the errors that abort a job | the simulator raises none of the ten aborting codes: the errors it raises are E_CRC, E_PROTOCOL, E_UNSUPPORTED and E_OVERFLOW, and none of them aborts a job | `sim/printer.c` |
+| 8, the meaning of the error codes | E_CRC for a checksum that does not match, E_UNSUPPORTED for a frame type or a plane set the printer does not have, E_PROTOCOL for everything else it refuses, E_OVERFLOW for a frame above the limit of the payload; a job that cannot be printed is said once, and the rest of that job is ignored | `sim/printer.c`, `sim_report` and the frame handlers |
+| 9, the plane order in the data of a swath | the planes are in the order of the protocol, K C M Y, and they are interleaved row by row when the capabilities say `planes_interleaved`; the simulator reads that key and falls back to interleaved | `sim/printer.c`, `sim_page_add_rows`, `sim_read_capabilities` |
+| 10, the row numbering on the back side | the rows of a swath are counted within one side; the image of a side holds the rows that were received, from the first to the last, and `rows_done` of a `PROGRESS` counts one side | `sim/printer.c`, `sim_on_swath`, `sim_send_progress`, `sim_plane_bytes` |
+| 11, the printable area and the image of the back side | the simulator writes the raster it is given and transforms nothing; the `back_transform` of the capabilities is not read | `sim/printer.c`, `sim_write_page` |
+| 12, the resolution and the height of a swath | the simulator takes the swath heights the document takes, one to 65535 rows, and does not cut the page into swaths of the announced height | `sim/printer.c`, `sim_on_swath` |
+| 13, the reserved fields | the simulator ignores them | `sim/printer.c` |
+| 14, the tray 0 | the tray 0 is the printer's default tray and is taken | `sim/printer.c`, `sim_has_tray` |
+| 15, the unknown frame types | the printer refuses the frame and answers with E_UNSUPPORTED | `docs/DECISIONS.md`, D5; `sim/printer.c`, `sim_report` |
+| 16, the unknown versions | the printer refuses the frame and answers with E_PROTOCOL | `docs/DECISIONS.md`, D5; `sim/printer.c`, `sim_report` |
+| 17, the flags | the simulator ignores the flags of the frames it receives | `sim/printer.c` |
+| 18, `MAX_PAYLOAD` | the buffer of the simulator holds the largest frame the protocol allows, so a frame above the limit is the only one it refuses for its size, with E_OVERFLOW | `sim/main_sim.c`, `SIM_BUFFER_SIZE` |
+| 21, the validation is a separate step | the simulator runs the validators of the document on what it receives: the rules of a `PAGE` against its capabilities, and the rules of a `SWATH` against the `PAGE` header it belongs to | `sim/printer.c`, `sim_on_page`, `sim_on_swath` |
+| 22, the `HELLO` | the printer answers every `HELLO` with its capabilities document; the probe of the host is empty | `sim/printer.c`, `sim_on_hello` |
+| 23, the capabilities document is checked in part | the simulator reads the keys it needs: `protocol`, `page`, `planes`, `colors`, `trays`, `duplex` and `planes_interleaved`; a document that is not JSON is reported on its standard error and the printer runs without it, so it cannot check a page against it | `sim/printer.c`, `sim_read_capabilities` |
+| 26, the widths of the same concept differ | the `code` of an `ERROR` frame and the `error_code` of a `STATE` frame hold the same numbering of the document | `sim/printer.c`, `sim_send_error`, `sim_send_state` |
+
+### The limits of the simulator
+
+* It is not the firmware: it runs on a host, it has no motion and no head, and
+  it prints nothing.  It answers like a printer and writes the pages it was
+  given, which is what the host software is tested against.
+* The state it reports is the state of the job, not of a machine: there is no
+  paper sensor, no cover and no temperature.
+* The JSON reader of `sim/json.c` reads a document of JSON and refuses the
+  rest; it is not a general purpose library and it is not on the Pico yet.
