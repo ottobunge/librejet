@@ -46,5 +46,14 @@ target_link_libraries(test_vectors PRIVATE lpw1 lpw1_vectors)
 target_include_directories(test_vectors PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 lp_warnings(test_vectors)
 
+# The reader the cross-check uses: it prints what the library makes of the
+# bytes of a file, so that crosscheck.py can compare it with the reference.
+add_executable(crosscheck_reader crosscheck_reader.c)
+target_link_libraries(crosscheck_reader PRIVATE lpw1)
+lp_warnings(crosscheck_reader)
+
 add_test(NAME lpw1_unit COMMAND test_lpw1)
 add_test(NAME lpw1_golden_vectors COMMAND test_vectors)
+add_test(NAME lpw1_crosscheck
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/crosscheck.py
+                 --reader $<TARGET_FILE:crosscheck_reader>)
