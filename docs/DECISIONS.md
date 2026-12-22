@@ -4,7 +4,7 @@
 
 ## D1. After an error that aborts a job, the host sends CANCEL
 
-Status: decided 2026-12-22. Host: implemented in the transport, session and queue change (PR #6, in review). Firmware: the codec is in review (PR #2); the part of the firmware that holds a job is not written, and it must follow this entry when it is.
+Status: decided 2026-12-22. Host: implemented in the transport, session and queue change (PR #6, merged). Firmware: the codec and the stream reader are merged (PR #2), with two places still open, noted under D4 and D5; the part of the firmware that holds a job is not written, and it must follow this entry when it is.
 
 Evidence:
 
@@ -23,7 +23,7 @@ Why: the vector is the only evidence, and it shows the cancel. Without it the pr
 
 ## D2. Skipped bytes do not end a host session; a checksum failure does
 
-Status: decided 2026-12-22. Host: PR #6, in review. Firmware: as D1.
+Status: decided 2026-12-22. Host: PR #6, merged. Firmware: as D1.
 
 Evidence:
 
@@ -40,7 +40,7 @@ Why: one stray byte, a boot message or a debug line on the same port must not en
 
 ## D3. The wait for an acknowledgement has one deadline
 
-Status: decided 2026-12-22. Host: PR #6, in review. Firmware: no duty beyond sending DATA_ACK.
+Status: decided 2026-12-22. Host: PR #6, merged. Firmware: no duty beyond sending DATA_ACK.
 
 Evidence:
 
@@ -52,17 +52,18 @@ Rule: the host starts one clock when it first waits for a DATA_ACK. Other frames
 
 ## D4. A feed never loses bytes, and an offset is a place in the stream
 
-Status: decided 2026-12-22. Host: nothing to change; the host sends. Firmware: PR #2, in review; its author has this entry.
+Status: decided 2026-12-22. Host: nothing to change; the host sends. Firmware: the stream reader follows it (PR #2, merged), but `lp_stream_feed` still accepts a NULL `consumed`, against rule 1: open, with the author.
 
 Evidence:
 
 - `docs/PROTOCOL.md:461`: "everything is kept until more bytes arrive".
 - `docs/PROTOCOL.md`, Open questions 24: "A caller that feeds the stream in pieces cannot locate the damage from these numbers."
 - Second review of PR #2, finding 2 (2026-12-22): at head `59ace29`, `lp_stream_feed` answered a feed longer than the free room with LP_ERR_BUFFER and copied nothing (`firmware/src/lpw1.c:949-950`), and reported offset 0 in that error whenever its buffer was empty.
+- Third review of PR #2, finding 2 (2026-12-22): at head `ffc71ec`, `lp_stream_feed` accepts a NULL `consumed` (`firmware/include/lpw1.h:347`) and then tells nobody how many bytes it took (`firmware/src/lpw1.c:996`); a feed longer than the free room loses the part that did not fit.
 
 Rule:
 
-1. `lp_stream_feed` copies as many of the fed bytes as fit, tells the caller how many it took, processes what it holds and returns LP_OK. The caller feeds the rest later. A feed that is too long is not an error.
+1. `lp_stream_feed` copies as many of the fed bytes as fit, tells the caller how many it took, processes what it holds and returns LP_OK. The caller feeds the rest later. A feed that is too long is not an error. `consumed` is never NULL: a call without a place for the count is refused with LP_ERR_RANGE and feeds nothing, because a caller that cannot learn how many bytes were taken cannot feed the rest.
 2. LP_ERR_BUFFER is for a frame that can never fit the buffer.
 3. Every offset given to the error callback is counted from the first byte the stream was fed, whatever the sizes of the feeds.
 
@@ -70,7 +71,7 @@ Why: a USB link hands the firmware bytes in pieces of a size the firmware does n
 
 ## D5. The firmware's stream reader refuses what it does not implement, and says so
 
-Status: decided 2026-12-22. Host: nothing to change; the host sends frames of version 1 and of known types only. Firmware: PR #2, in review; its author has this entry.
+Status: decided 2026-12-22. Host: nothing to change; the host sends frames of version 1 and of known types only. Firmware: the stream reader follows it (PR #2, merged).
 
 Evidence:
 
@@ -80,12 +81,14 @@ Evidence:
 - `docs/PROTOCOL.md`, Open questions 15: "Whether a printer skips a frame of an unknown type in silence or answers with E_UNSUPPORTED is not defined."
 - Open questions 16: "nothing says whether a printer may keep reading after a frame of another version."
 - Second review of PR #2, findings 3 and 11 (2026-12-22): the stream reader reported a checksum error before a version error (`firmware/src/lpw1.c:895-901` at head `59ace29`), and reported LP_ERR_MAGIC when it found no magic at all.
+- `docs/PROTOCOL.md:458`: "| length above MAX_PAYLOAD | E_PROTOCOL, `oversized frame (N bytes) dropped` | the 12 header bytes are dropped and the next magic is searched from there |".
+- Third review of PR #2, finding 3 (2026-12-22): at head `ffc71ec` the stream reader dropped the 12 header bytes of a frame above MAX_PAYLOAD (`firmware/src/lpw1.c:918-922`) and of one that can never fit its buffer (`firmware/src/lpw1.c:924-929`), where rule 3 said one byte.
 
 Rule:
 
 1. The stream reader refuses a frame of another version, of an unknown type, sent in the wrong direction, or announcing more bytes than the buffer can ever hold. Each refusal is one report through the error callback, and the frame is not delivered.
 2. The version is checked before the checksum, as `decode` does.
-3. A refused frame is skipped by its length when its checksum is good. Otherwise one byte is dropped and the next magic is searched from there.
+3. A refused frame is skipped by its length when its checksum is good. Otherwise one byte is dropped and the next magic is searched from there. A frame that announces more bytes than the firmware will ever keep (above MAX_PAYLOAD, or more than its buffer can hold) is refused before its checksum is read: its 12 header bytes are dropped and the next magic is searched from there, as the protocol document says of the oversized frame.
 4. Bytes with no magic in them are reported once, when a magic is found after them, and not at all when none is.
 
 Why: the reference's stream reader passes on whatever it can read the shape of. A printer must not print from a frame it did not understand, and must not lose the link over one: it keeps reading, and damage of any kind is skipped.

@@ -16,11 +16,11 @@ a built machine.  Nothing is proven yet: no part has been printed.
 | LPW-1 reference encoder and decoder | written, with golden vectors |
 | Protocol document (`docs/PROTOCOL.md`) | written, with a test that keeps it true to the reference codec |
 | Host software: page raster to LPW-1 job, mono and CMYK | written |
-| Host software: transport, print session and queue | in review (PR #6): the review found defects, which are with the author |
+| Host software: transport, print session and queue | merged (PR #6). The findings its review left open are in review again (PR #7) |
 | Host software: pages from PDF and PostScript, colour separation, registration | written (PR #5). The ink of neutral colours is still Ghostscript's: see "Later" |
-| Firmware: the firmware skeleton and LPW-1 in C | in review (PR #2): the second review found defects, which are with the author; the first review is running |
-| Rules the host and the firmware share (`docs/DECISIONS.md`) | D1 to D5 decided; the firmware side is not written |
-| CAD: frame and gantry, service station | in progress on two lanes; PR #4 (service station) is in review and its review found defects, which are with the author |
+| Firmware: the firmware skeleton and LPW-1 in C | merged (PR #2). Two places the third review left open are with the author; the simulator built from the firmware's own code is being written |
+| Rules the host and the firmware share (`docs/DECISIONS.md`) | D1 to D5 decided; the firmware's stream reader follows them (PR #2); the firmware that holds a job is not written |
+| CAD: frame and gantry, service station | in progress on two lanes; PR #4 (service station) is with its author after its review failed; the frame and gantry are on a branch (PR #8), still being written |
 | Everything else | not started |
 
 ## Milestones
