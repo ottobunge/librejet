@@ -16,10 +16,11 @@ a built machine.  Nothing is proven yet: no part has been printed.
 | LPW-1 reference encoder and decoder | written, with golden vectors |
 | Protocol document (`docs/PROTOCOL.md`) | written, with a test that keeps it true to the reference codec |
 | Host software: page raster to LPW-1 job, mono and CMYK | written |
-| Host software: transport, print session and queue | in review (PR #6) |
-| Host software: pages from PDF and PostScript, colour separation, registration | in review (PR #5) |
-| Firmware: the firmware skeleton and LPW-1 in C | in review (PR #2) |
-| Rules the host and the firmware share (`docs/DECISIONS.md`) | D1 to D3 decided; the firmware side is not written |
+| Host software: transport, print session and queue | in review (PR #6): the review found defects, which are with the author |
+| Host software: pages from PDF and PostScript, colour separation, registration | written (PR #5). The ink of neutral colours is still Ghostscript's: see "Later" |
+| Firmware: the firmware skeleton and LPW-1 in C | in review (PR #2): the second review found defects, which are with the author; the first review is running |
+| Rules the host and the firmware share (`docs/DECISIONS.md`) | D1 to D5 decided; the firmware side is not written |
+| CAD: frame and gantry, service station | in progress on two lanes; PR #4 (service station) is in review and its review found defects, which are with the author |
 | Everything else | not started |
 
 ## Milestones
@@ -81,3 +82,16 @@ firmware simulator bit for bit.
 
 - `docs/PROTOCOL.md`, the normative text LPW-1 is tested against.
 - Bill of materials, wiring, assembly and calibration guides.
+
+## Later
+
+### The ink of neutral colours
+
+- The separation is Ghostscript's, and it makes the black of an RGB page a rich
+  black: black text goes to all four inks. `-dBlackText=true` is no way out,
+  because it turns grey text into solid black (`software/README.md`, "What was
+  measured"). The host is to convert the neutral colours of a page to the black
+  ink alone, in the proportion of their grey, before the separation.
+
+Check: a black and a grey text of an RGB page gives ink in the black plane
+only, and the tests hold the measured numbers.

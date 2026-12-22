@@ -50,6 +50,46 @@ Evidence:
 
 Rule: the host starts one clock when it first waits for a DATA_ACK. Other frames that arrive meanwhile are handled and do not restart the clock. When the clock runs out, the session fails with the timeout error and follows D1.
 
-## D4. How to change an entry
+## D4. A feed never loses bytes, and an offset is a place in the stream
+
+Status: decided 2026-12-22. Host: nothing to change; the host sends. Firmware: PR #2, in review; its author has this entry.
+
+Evidence:
+
+- `docs/PROTOCOL.md:461`: "everything is kept until more bytes arrive".
+- `docs/PROTOCOL.md`, Open questions 24: "A caller that feeds the stream in pieces cannot locate the damage from these numbers."
+- Second review of PR #2, finding 2 (2026-12-22): at head `59ace29`, `lp_stream_feed` answered a feed longer than the free room with LP_ERR_BUFFER and copied nothing (`firmware/src/lpw1.c:949-950`), and reported offset 0 in that error whenever its buffer was empty.
+
+Rule:
+
+1. `lp_stream_feed` copies as many of the fed bytes as fit, tells the caller how many it took, processes what it holds and returns LP_OK. The caller feeds the rest later. A feed that is too long is not an error.
+2. LP_ERR_BUFFER is for a frame that can never fit the buffer.
+3. Every offset given to the error callback is counted from the first byte the stream was fed, whatever the sizes of the feeds.
+
+Why: a USB link hands the firmware bytes in pieces of a size the firmware does not choose. A feed that refuses bytes loses them, or leaves the caller to keep them without a way to ask how much room there is. An offset the host can compare with what it sent is the only one it can act on.
+
+## D5. The firmware's stream reader refuses what it does not implement, and says so
+
+Status: decided 2026-12-22. Host: nothing to change; the host sends frames of version 1 and of known types only. Firmware: PR #2, in review; its author has this entry.
+
+Evidence:
+
+- `docs/PROTOCOL.md:419`: `decode` refuses another version "before it looks at the length or the checksum".
+- `docs/PROTOCOL.md:449`: "The checks run in the order of the table, so a frame with a wrong version and a bad checksum is reported as the version error."
+- `docs/PROTOCOL.md:460`: "| no magic in the rest | none | the last three bytes are kept, since a magic may begin in them |".
+- `docs/PROTOCOL.md`, Open questions 15: "Whether a printer skips a frame of an unknown type in silence or answers with E_UNSUPPORTED is not defined."
+- Open questions 16: "nothing says whether a printer may keep reading after a frame of another version."
+- Second review of PR #2, findings 3 and 11 (2026-12-22): the stream reader reported a checksum error before a version error (`firmware/src/lpw1.c:895-901` at head `59ace29`), and reported LP_ERR_MAGIC when it found no magic at all.
+
+Rule:
+
+1. The stream reader refuses a frame of another version, of an unknown type, sent in the wrong direction, or announcing more bytes than the buffer can ever hold. Each refusal is one report through the error callback, and the frame is not delivered.
+2. The version is checked before the checksum, as `decode` does.
+3. A refused frame is skipped by its length when its checksum is good. Otherwise one byte is dropped and the next magic is searched from there.
+4. Bytes with no magic in them are reported once, when a magic is found after them, and not at all when none is.
+
+Why: the reference's stream reader passes on whatever it can read the shape of. A printer must not print from a frame it did not understand, and must not lose the link over one: it keeps reading, and damage of any kind is skipped.
+
+## Changing an entry
 
 Change it here first, with the new evidence, then both sides. A side that does not follow an entry in force is a defect, not a reading.

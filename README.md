@@ -98,9 +98,9 @@ CLI is not found.
 | `heads/hp45/` | Head data: geometry, contacts, nozzles, connector; `upstream/` the vendor files it is derived from |
 | `protocol/` | LPW-1 reference encoder and decoder, golden vectors, tests |
 | `tools/` | Profile loader, CAD build, render and check tools, and their tests |
-| `docs/` | Roadmap and review renders |
-| `software/` | The host software: a page raster to an LPW-1 job ([software/README.md](software/README.md)) |
-| `firmware/` | The firmware (not written yet) |
+| `docs/` | The protocol document, the decisions the host and the firmware share, the roadmap and the review renders |
+| `software/` | The host software: a page, a PDF or a PostScript file to an LPW-1 job ([software/README.md](software/README.md)) |
+| `firmware/` | The firmware (written; in review, not on `main` yet) |
 
 ## Licence
 
