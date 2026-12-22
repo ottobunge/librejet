@@ -243,9 +243,12 @@ uint32_t lp_row_bytes(uint32_t width_px);
  * 64 bits. */
 uint64_t lp_swath_data_bytes(uint32_t rows, uint32_t plane_count, uint32_t width_px);
 
-/* Pack 0/1 values MSB first (bit 7 of byte 0 is pixel 0); padding bits are 0. */
+/* Pack 0/1 values MSB first (bit 7 of byte 0 is pixel 0); padding bits are 0.
+ * The input `bits` holds `count` bytes and the output `out` holds
+ * (count + 7) / 8 of them. */
 lp_status_t lp_pack_row(const uint8_t *bits, size_t count, uint8_t *out, size_t cap, size_t *out_len);
-/* Unpack `count` bits the same way; `bits` must hold `count` bytes. */
+/* Unpack `count` bits the same way.  The input `data` holds (count + 7) / 8
+ * bytes and the output `bits` holds `count` of them. */
 lp_status_t lp_unpack_row(const uint8_t *data, size_t count, uint8_t *bits, size_t cap);
 
 /* ---- frames -------------------------------------------------------------- */
