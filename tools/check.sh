@@ -22,11 +22,12 @@ fi
 if [ -f firmware/CMakeLists.txt ]; then
   step "firmware host build and tests"
   (
-    cmake -S firmware -B build/fw-host -DCMAKE_BUILD_TYPE=Debug -DLP_PLATFORM=host >build/fw-host.log 2>&1 &&
+    mkdir -p build &&
+      cmake -S firmware -B build/fw-host -DCMAKE_BUILD_TYPE=Debug -DLP_PLATFORM=host >build/fw-host.log 2>&1 &&
       cmake --build build/fw-host >>build/fw-host.log 2>&1 &&
       ctest --test-dir build/fw-host --output-on-failure
   ) || {
-    tail -n 40 build/fw-host.log
+    tail -n 40 build/fw-host.log 2>/dev/null || true
     fail "firmware host build"
   }
 fi

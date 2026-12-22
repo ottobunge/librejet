@@ -1,8 +1,9 @@
 """The command line: `python3 -m librejet print PAGE.pbm --profile ... --out job.lpw`.
 
-The tool turns a page raster into the framed LPW-1 stream a printer takes.
-It writes no USB traffic and no PDF: it stops at the bytes on the wire, and
-the `send`, `status` and `queue` commands are what put those bytes on it.
+The tool turns a page raster, or a PDF or PostScript file rendered to page
+rasters (`render`, `render-print`), into the framed LPW-1 stream a printer
+takes.  It writes no USB traffic: it stops at the bytes on the wire, and the
+`send`, `status` and `queue` commands are what put those bytes on it.
 """
 from __future__ import annotations
 
@@ -17,6 +18,8 @@ from .lpw1 import lpw1
 from .machine import ProfileError, load_machine
 from .queue import Queue, QueueError
 from .raster import RasterError, load
+from .render_cli import RENDER_COMMANDS, add_command as add_render_command
+from .render_cli import main as render_main
 from .session import Session, SessionError, read_job
 from .transport import Link, LinkError, ProcessLink, SerialLink
 
@@ -25,9 +28,10 @@ def build_parser() -> argparse.ArgumentParser:
     """The command line of `python3 -m librejet`."""
     parser = argparse.ArgumentParser(
         prog="python3 -m librejet",
-        description="Turn a page raster into an LPW-1 print job, and send it to a printer.",
+        description="Turn pages into an LPW-1 print job, and send it to a printer.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    add_render_command(commands)
     printer = commands.add_parser("print", help="write a print job")
     printer.add_argument(
         "page",
@@ -112,6 +116,9 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command line; returns the exit status."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command in RENDER_COMMANDS:
+        # The render commands parse and run their own arguments.
+        return render_main(argv)
     try:
         if args.command == "print":
             return _print(args, parser)

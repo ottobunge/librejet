@@ -28,6 +28,13 @@ def test_the_bits_after_the_last_pixel_are_cleared(tmp_path):
     assert raster.bits(0) == [1] * 9
 
 
+def test_a_blank_page_is_blank_and_one_inked_pixel_is_not(tmp_path):
+    assert Raster(9, 2, (b"\x00\x00", b"\x00\x00")).is_blank()
+    last = lambda x, y: int(x == 8 and y == 1)  # noqa: E731
+    path = pages.write_pbm(tmp_path / "page.pbm", 9, 2, lambda y: pages.packed_row(9, last, y))
+    assert not load_pbm(path).is_blank()  # one inked pixel, the last of its row
+
+
 def test_the_header_takes_comments_and_spaces(tmp_path):
     path = tmp_path / "page.pbm"
     path.write_bytes(b"P4\n# a comment\n  9   2\n" + b"\x80\x00" + b"\x00\x80")
