@@ -567,6 +567,20 @@ static void collect_error(void *user, lp_status_t status, uint64_t offset)
   c->error_count++;
 }
 
+/* Say what the parser read: the type of every frame and the place it was at
+ * in the stream.  A test that counts the frames prints them when it finds
+ * another number than it expects. */
+static void print_frames(const collector_t *seen)
+{
+  size_t i;
+
+  fprintf(stderr, "the frames the parser read: %lu\n", (unsigned long)seen->count);
+  for (i = 0; i < seen->count && i < sizeof seen->types / sizeof seen->types[0]; i++) {
+    fprintf(stderr, "  frame %lu: type=%u offset=%llu\n", (unsigned long)i,
+            seen->types[i], (unsigned long long)seen->offsets[i]);
+  }
+}
+
 static void test_stream_splits_and_resyncs(void)
 {
   uint8_t a[64];
@@ -1066,6 +1080,9 @@ static void test_stream_counts_the_places_in_the_stream(void)
   for (i = 0; i < sizeof whole; i += 7u) {
     size_t chunk = (sizeof whole - i < 7u) ? sizeof whole - i : 7u;
     CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk, NULL), LP_OK);
+  }
+  if (seen.count != 1u) {
+    print_frames(&seen);
   }
   CHECK_INT(seen.count, 1);
   if (seen.count == 1) {
