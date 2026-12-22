@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import shutil
 import struct
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -219,9 +220,12 @@ def test_the_black_rectangle_puts_most_of_its_ink_in_the_black_plane(tmp_path):
     the colour planes 58% to 65% each.  Ghostscript makes a rich black: it
     is made for offset printing, where black is a mixture of the four inks.
     The host does not change that; see the note in `software/README.md`.
+
+    This is the separation without the black generation: with it, the black
+    of an RGB page is given to the black ink alone.
     """
     path = a_colour_page(pdfpages.BLACK, tmp_path / "black.pdf")
-    planes = separate_page(path, 600, 1)
+    planes = separate_page(path, 600, 1, black_generation=False)
     box = (RECT_X[0], RECT_X[1], RECT_Y[0], RECT_Y[1])
     black = coverage(planes["K"], box)
     assert black > 0.60
@@ -239,9 +243,12 @@ def test_a_grey_rectangle_is_spread_over_the_planes_of_ghostscript(tmp_path):
     the colour planes (43% cyan, 35% magenta, 36% yellow) and only 6% of it
     in the black plane.  The host does not change what Ghostscript decides
     about the colours, so this is what the test holds.
+
+    This is the separation without the black generation: with it, the grey
+    of an RGB page is given to the black ink alone.
     """
     path = a_colour_page(pdfpages.GREY, tmp_path / "grey.pdf")
-    planes = separate_page(path, 600, 1)
+    planes = separate_page(path, 600, 1, black_generation=False)
     box = (RECT_X[0], RECT_X[1], RECT_Y[0], RECT_Y[1])
     assert coverage(planes["K"], box) < 0.20
     for ink in ("C", "M", "Y"):
@@ -277,6 +284,148 @@ def test_every_page_of_a_file_is_separated(tmp_path):
     assert len(pages) == 2
     for planes in pages:
         assert set(planes) == {"C", "M", "Y", "K"}
+
+
+# ---- the black generation ----------------------------------------------------
+
+# The pages of these tests are separated at 100 dpi: the rule is the same at
+# every resolution, and a page at 100 dpi is quick to separate.
+DPI = 100
+
+
+def points_box(x: float, y: float, width: float, height: float, dpi: int) -> tuple[int, int, int, int]:
+    """The box of a rectangle in points, in pixels, the rows counted from the top."""
+    scale = dpi / 72
+    height_pt = pdfpages.A4_PT[1]
+    return (
+        int(x * scale),
+        int((x + width) * scale) - 1,
+        int(height_pt * scale - (y + height) * scale),
+        int(height_pt * scale - y * scale) - 1,
+    )
+
+
+def text_page() -> str:
+    """A page with a black text and a grey text.
+
+    The colour is written before each text: a text object keeps the colour
+    of the one before it.
+    """
+    return (
+        "0 0 0 rg\n"
+        + pdfpages.text(72, 400, 24, "Black text")
+        + "0.5 0.5 0.5 rg\n"
+        + pdfpages.text(72, 350, 24, "Grey text")
+    )
+
+
+@needs_gs
+def test_the_neutral_colours_of_an_rgb_page_go_to_the_black_ink(tmp_path):
+    """A black text and a grey text of an RGB page put ink in the black plane only.
+
+    Measured on 10.08.0 at 100 dpi: the black text covers 16% of its box in
+    the black plane and the grey text 10%, and the colour planes carry
+    nothing at all.  Without the rule the black text puts 11% of its box in
+    each of the colour planes.
+    """
+    path = a4(text_page(), tmp_path / "text.pdf")
+    planes = separate_page(path, DPI, 1)
+    black = points_box(72, 400, 120, 30, DPI)
+    grey = points_box(72, 350, 120, 30, DPI)
+    for ink in ("C", "M", "Y"):
+        assert coverage(planes[ink], black) == 0
+        assert coverage(planes[ink], grey) == 0
+    assert coverage(planes["K"], black) > 0.10
+    assert coverage(planes["K"], grey) > 0.05
+    # the black text is the darker one: its coverage is the larger
+    assert coverage(planes["K"], black) > coverage(planes["K"], grey)
+
+
+@needs_gs
+def test_the_black_generation_is_on_by_default(tmp_path):
+    """The black of an RGB page is given to the black ink alone.
+
+    Measured on 10.08.0 at 100 dpi: the black rectangle covers its box
+    fully in the black plane, and without the rule it covers 72% of it in
+    each of the colour planes as well.
+    """
+    path = a4(pdfpages.rectangle(72, 600, 100, 100, pdfpages.BLACK), tmp_path / "black.pdf")
+    region = points_box(72, 600, 100, 100, DPI)
+    on = separate_page(path, DPI, 1)
+    off = separate_page(path, DPI, 1, black_generation=False)
+    assert coverage(on["K"], region) > 0.95
+    for ink in ("C", "M", "Y"):
+        assert coverage(on[ink], region) == 0
+        assert coverage(off[ink], region) > 0.50
+
+
+@needs_gs
+def test_a_cyan_rectangle_keeps_its_ink_in_the_cyan_plane(tmp_path):
+    """A coloured pixel is not neutral: it keeps its colours.
+
+    The planes of the page are the ones of the run without the rule, byte
+    for byte.
+    """
+    path = a4(pdfpages.rectangle(72, 600, 100, 100, pdfpages.CYAN), tmp_path / "cyan.pdf")
+    region = points_box(72, 600, 100, 100, DPI)
+    planes = separate_page(path, DPI, 1)
+    assert coverage(planes["C"], region) > 0.40
+    assert coverage(planes["M"], region) < 0.05
+    assert coverage(planes["K"], region) < 0.05
+    off = separate_page(path, DPI, 1, black_generation=False)
+    for ink in planes:
+        assert planes[ink].rows == off[ink].rows
+
+
+@needs_gs
+def test_a_grey_authored_in_cmyk_keeps_the_coverage_its_author_asked_for(tmp_path):
+    """A grey the page authored in CMYK is left exactly as it was.
+
+    The rule leaves a neutral pixel with no colour ink alone, so nothing
+    changes and the four planes are the ones of the direct separation.
+    """
+    path = a4("0 0 0 0.5 k 72 600 100 100 re f\n", tmp_path / "grey.pdf")
+    planes = separate_page(path, DPI, 1)
+    off = separate_page(path, DPI, 1, black_generation=False)
+    for ink in planes:
+        assert planes[ink].rows == off[ink].rows
+    region = points_box(72, 600, 100, 100, DPI)
+    assert coverage(planes["K"], region) == pytest.approx(0.50, abs=0.02)
+
+
+@needs_gs
+def test_a_page_with_nothing_to_change_gives_the_same_files(tmp_path):
+    """A page with no neutral pixel that carries colour ink gives the same files."""
+    path = a4(pdfpages.rectangle(72, 600, 100, 100, pdfpages.CYAN), tmp_path / "cyan.pdf")
+    separate_page(path, DPI, 1, tmp_path / "with")
+    separate_page(path, DPI, 1, tmp_path / "without", black_generation=False)
+    names = sorted(file.name for file in (tmp_path / "with").iterdir())
+    assert names == ["page-001-C.pbm", "page-001-K.pbm", "page-001-M.pbm", "page-001-Y.pbm"]
+    for name in names:
+        assert (tmp_path / "with" / name).read_bytes() == (tmp_path / "without" / name).read_bytes()
+
+
+@needs_gs
+def test_without_the_rule_the_output_is_the_direct_separation(tmp_path):
+    """With the option off the output is what `main` gives today.
+
+    The four planes are the ones Ghostscript makes of the page itself, which
+    is what the host did before the black generation.
+    """
+    path = a4(pdfpages.rectangle(72, 600, 100, 100, pdfpages.BLACK), tmp_path / "black.pdf")
+    planes = separate_page(path, DPI, 1, black_generation=False)
+    work = tmp_path / "direct"
+    work.mkdir()
+    subprocess.run(
+        [
+            GS, "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=tiffsep1", f"-r{DPI}",
+            "-sCompression=none", f"-sOutputFile={work / 'base-%d.tif'}", str(path),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    for ink, name in (("C", "Cyan"), ("M", "Magenta"), ("Y", "Yellow"), ("K", "Black")):
+        assert planes[ink].rows == read_tiff(work / f"base-1({name}).tif").rows
 
 
 # ---- the TIFF reader --------------------------------------------------------

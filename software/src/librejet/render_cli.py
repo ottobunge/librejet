@@ -56,6 +56,11 @@ def add_command(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="write the four colour planes of every page instead of one mono page",
     )
+    render.add_argument(
+        "--no-black-generation",
+        action="store_true",
+        help="build the neutral colours of the page from all four inks",
+    )
 
     printing = subparsers.add_parser(
         "render-print", help="render a file and write the print job"
@@ -91,6 +96,11 @@ def add_command(subparsers: argparse._SubParsersAction) -> None:
     )
     printing.add_argument(
         "--swath-rows", type=int, default=None, help="the rows in one swath (default: the head's)"
+    )
+    printing.add_argument(
+        "--no-black-generation",
+        action="store_true",
+        help="build the neutral colours of the page from all four inks",
     )
 
 
@@ -143,7 +153,13 @@ def _render(args: argparse.Namespace) -> int:
     """Write the pages of a file."""
     args.out_dir.mkdir(parents=True, exist_ok=True)
     if args.cmyk:
-        separate_pages(args.file, args.dpi, args.out_dir)
+        print(_black_generation_line(not args.no_black_generation))
+        separate_pages(
+            args.file,
+            args.dpi,
+            args.out_dir,
+            black_generation=not args.no_black_generation,
+        )
     else:
         render_pages(args.file, args.dpi, args.out_dir)
     return 0
@@ -156,7 +172,12 @@ def _render_print(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
     print(_registration_line(shifts))
 
     if len(machine.inks) > 1:
-        pages = separate_pages(args.file, machine.dpi[0])
+        print(_black_generation_line(not args.no_black_generation))
+        pages = separate_pages(
+            args.file,
+            machine.dpi[0],
+            black_generation=not args.no_black_generation,
+        )
     else:
         pages = [{"K": page} for page in render_pages(args.file, machine.dpi[0])]
     if not pages:
@@ -203,6 +224,19 @@ def _registration_line(shifts: dict[str, tuple[int, int]]) -> str:
         f"registration: {given} "
         "(no --registration given, so no plane is shifted; the head spacing "
         "in profiles/ is an assumption)"
+    )
+
+
+def _black_generation_line(on: bool) -> str:
+    """The line that says which way the page was separated."""
+    if on:
+        return (
+            "black generation: on "
+            "(the neutral colours of the page are given to the black ink alone)"
+        )
+    return (
+        "black generation: off "
+        "(the neutral colours of the page are built from all four inks)"
     )
 
 

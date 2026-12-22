@@ -138,8 +138,8 @@ into all four inks and not into the black one alone (measured on 10.08.0 at
 and 2490 black ink pixels).  Text in the default grey of a PDF stays in the
 black plane.  `-dBlackText=true` is no way out of it: it turns a 50% or a 25%
 grey text into solid black (measured: 1318 black ink pixels become 2982).
-Moving the separation into the host software is later work; until then this is
-what the printer gets.
+The host gives the neutral colours of the page to the black ink alone; see
+"The black generation" below.
 
 ### The page size
 
@@ -183,6 +183,73 @@ The head spacing of the CMYK profile is an assumption today: the `spacing_mm`
 entry of `profiles/librejet-a4-cmyk.yaml` is 0 and says so.  Until the CAD
 build has fixed the real pitch and the firmware has set the offset, the
 registration is what the operator measures and tells the host.
+
+### The black generation
+
+Ghostscript builds the black and the greys of a page from all four inks: the
+black of an RGB page comes out as a rich black, a mixture of cyan, magenta,
+yellow and black.  On an inkjet printer that is a defect, because the black
+ink and the colour inks are different heads and a black made of four inks is
+not the black the black head prints.  The host gives the neutral colours of
+the page to the black ink alone:
+
+- a pixel is **neutral** when its largest and its smallest RGB sample differ
+  by at most 2 of 255;
+- a neutral pixel that **carries colour ink** (any of its C, M, Y is not zero)
+  is given to the black ink alone: C = M = Y = 0 and
+
+  ```
+  K = the larger of its K and round(255 * (1 - lin(V)) / (1 - BLACK_REFLECTANCE))
+  ```
+
+  where V is its lightest RGB sample over 255 and `lin` is the sRGB transfer
+  function of IEC 61966-2-1 (printed as `lin_sRGB` in the W3C "CSS Color
+  Module Level 4", section 19 "Sample code for Color Conversions");
+- every other pixel is left exactly as it was, so a grey the page authored in
+  CMYK keeps the coverage its author asked for.
+
+The neutrality is tested in RGB and not in CMYK, because in CMYK the two
+overlap and cannot be told apart: Ghostscript gives a neutral pixel a CMYK
+whose inks differ by 13 to 19 (a black comes out as C 184, M 173, Y 171,
+K 226), while a real slight tint (5% magenta and yellow) differs by 7.
+
+The option is **on by default**.  It is turned off with
+`--no-black-generation`, on both commands:
+
+```sh
+python3 -m librejet render PAGE.pdf --out-dir pages/ --cmyk --no-black-generation
+python3 -m librejet render-print PAGE.pdf --profile librejet-a4-cmyk --out job.lpw \
+    --no-black-generation
+```
+
+The command says which way the page was separated:
+
+```
+black generation: on (the neutral colours of the page are given to the black ink alone)
+```
+
+#### What the rule does not do
+
+- **The black of a grey is not calibrated.**  `BLACK_REFLECTANCE`, the light a
+  solid black returns next to the paper, is 0.0 and is an **assumption**: no
+  part has been printed, so it has not been measured.  The rule prints the
+  lightness of a grey, not a measured density.
+- **A grey authored in CMYK with a little colour ink** is printed by the
+  lightness of its grey and not by the coverage its author gave it: a grey
+  whose RGB is within the tolerance of neutral cannot be told from a neutral
+  one.  A grey with no colour ink at all keeps the coverage its author asked
+  for.
+- **The screen of Ghostscript is not corrected.**  The default screen prints
+  a continuous-tone value v as about 0.94 * v - 0.03 of coverage (measured
+  at 150 and 600 dpi: a black of 200 of 255 is printed as 72% of coverage,
+  and a black of 128 of 255 as 44%), and the host does not correct that.
+- **The cost.**  The page is rasterised twice more, in RGB and in CMYK, the
+  neutral pixels are changed, and the changed raster is separated again.  An
+  A4 page at 600 dpi takes about 20 seconds against 0.2 seconds: the two
+  continuous-tone passes 0.4 s, reading both rasters 0.8 s, the change 5.0 s
+  and the separation of the changed raster 16 s.  The host needs about
+  0.6 GB of memory for it.  At 150 dpi the same page takes about 1.6
+  seconds against 0.1 seconds.
 
 ## Sending a job: the transport, the session and the queue
 
