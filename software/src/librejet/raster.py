@@ -54,7 +54,7 @@ class Raster:
 
     def is_blank(self) -> bool:
         """True when the raster carries no ink at all."""
-        return not any(self.rows)
+        return not any(any(row) for row in self.rows)
 
 
 # PBM and PGM: a 1 bit is ink in a PBM (black), and in a PGM a sample darker
