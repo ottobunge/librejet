@@ -344,16 +344,20 @@ void lp_stream_init(lp_stream_t *stream, uint8_t *buf, size_t cap, lp_direction_
 /* Take more bytes from the stream.
  *
  * The parser copies as many of the bytes as fit in its buffer, tells the
- * caller how many it took through `consumed` (which may be NULL) and reads
- * what it holds: every frame that is complete now is handed to the frame
- * callback, a frame that is still incomplete waits for the next call, and
- * damaged input is reported and skipped, so a transport glitch never wedges
- * the reader.
+ * caller how many it took through `consumed` and reads what it holds: every
+ * frame that is complete now is handed to the frame callback, a frame that
+ * is still incomplete waits for the next call, and damaged input is reported
+ * and skipped, so a transport glitch never wedges the reader.
  *
  * A feed is never refused and never loses bytes: what does not fit stays
  * with the caller, who feeds it again later.  The bytes of the stream are
  * counted from the first one, whatever the sizes of the feeds, so the offset
  * of a frame or of a piece of damage is a place in the stream.
+ *
+ * `consumed` is never NULL: a caller that cannot learn how many bytes were
+ * taken cannot feed the rest of them.  A feed without a place for the count
+ * is refused with LP_ERR_RANGE and feeds nothing (docs/DECISIONS.md, D4,
+ * rule 1).
  *
  * The return value is LP_OK, or LP_ERR_RANGE when the arguments are wrong.
  * LP_ERR_BUFFER is not returned here: it is the status of the report the

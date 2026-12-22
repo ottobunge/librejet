@@ -110,11 +110,25 @@ static void print_stream(const uint8_t *bytes, size_t len)
 {
   static uint8_t buffer[MAX_BYTES];
   lp_stream_t parser;
+  size_t fed = 0;
 
   lp_stream_init(&parser, buffer, sizeof buffer, LP_DIR_ANY);
   parser.on_frame = print_stream_frame;
   parser.on_error = print_stream_error;
-  lp_stream_feed(&parser, bytes, len, NULL);
+  while (fed < len) {
+    size_t consumed = 0;
+    lp_status_t status = lp_stream_feed(&parser, bytes + fed, len - fed, &consumed);
+
+    if (status != LP_OK) {
+      printf("damage at %llu: %s\n", (unsigned long long)fed, lp_status_name(status));
+      return;
+    }
+    if (consumed == 0u) {
+      printf("the buffer of the reader is full at %lu\n", (unsigned long)fed);
+      return;
+    }
+    fed += consumed;
+  }
 }
 
 int main(int argc, char **argv)
