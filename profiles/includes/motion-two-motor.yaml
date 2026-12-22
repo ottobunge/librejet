@@ -23,7 +23,7 @@ kinematics:
       gantry:
         motor_pulley_from_end_mm: 27   # the motor pulley's axis inboard of the motor mount's leaf, the 3 mm plate on the beam's end face: half the motor's 42.3 and 6 of plate between the motor and the leaf
         idler_from_end_mm: 9           # the idler's axis inboard of the idler mount's leaf: the belt's 7.59 over its wrap and 1.41 clear of the leaf
-        belt_line_from_rail_mm: 31.5   # the belt's centre line outboard of the rail's: the end-stop bracket's plate 13.2 outboard of the beam's side face, 0.7 clear and the belt's 7.59 over the pitch circle; the motor's inboard screws stay 6 clear of the beam's side face
+        belt_line_from_rail_mm: 31.5   # the belt's centre line outboard of the rail's: the end-stop bracket's plate 13.2 outboard of the beam's side face, 0.7 clear, then the belt's 7.59 to its centre line (half the pulley's outside diameter, 0.1 clear and the belt's 1.38); the motor's inboard screws stay 6 clear of the beam's side face
         belt_over_beam_mm: 11          # the belt's centre plane over the beam's bottom face: the pulley's 11.5 to its hub end, 0.5 clear and the 2 pilot boss, less the mount's 3 plate
         mount_plate_mm: 3              # the printed motor and idler mounts' plate
         mount_drop_mm: 0               # ... and how far it hangs under the beam's bottom face
