@@ -6,6 +6,7 @@ import select
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from librejet.transport import LinkError, MemoryLink, ProcessLink, SerialLink
@@ -100,6 +101,26 @@ def test_the_process_link_says_nothing_when_the_program_is_silent():
     program = "import time; time.sleep(30)"
     with ProcessLink([sys.executable, "-c", program]) as link:
         assert link.recv(0.05) == b""
+
+
+def test_the_process_link_gives_up_when_the_program_does_not_read():
+    """A program that does not read cannot hold the host for ever."""
+    program = "import time; time.sleep(30)"
+    with ProcessLink([sys.executable, "-c", program], timeout=0.2) as link:
+        with pytest.raises(LinkError):
+            link.send(b"x" * 100000)
+
+
+def test_the_process_link_leaves_no_zombie_behind():
+    """The child of the link is gone, not a zombie."""
+    program = "import time; time.sleep(30)"
+    link = ProcessLink([sys.executable, "-c", program])
+    pid = link.pid
+    link.close()
+    stat = Path(f"/proc/{pid}/stat")
+    if stat.exists():
+        state = stat.read_text().rsplit(")", 1)[1].split()[0]
+        assert state != "Z"
 
 
 def test_the_process_link_refuses_a_program_that_is_not_there():

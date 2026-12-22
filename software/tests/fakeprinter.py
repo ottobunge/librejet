@@ -17,6 +17,7 @@ an error, and it can send a frame with a wrong checksum.
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 from librejet.lpw1 import lpw1
@@ -35,8 +36,8 @@ def default_capabilities() -> dict:
         "planes": ["K"],
         "dpi": [600, 600],
         "swath": {"kind": "raster", "rows": 8},
-        "page": {"width_px": 64, "height_px": 256},
-        "printable": {"x0": 0, "y0": 0, "width": 64, "height": 256},
+        "page": {"width_px": 64, "height_px": 1024},
+        "printable": {"x0": 0, "y0": 0, "width": 64, "height": 1024},
         "bits_per_pixel": 1,
         "planes_interleaved": True,
         "trays": [{"id": 1, "name": "tray-1"}],
@@ -119,26 +120,54 @@ def a_job(
 
 
 class FakePrinter:
-    """A printer that answers the host, in the thread of the test."""
+    """A printer that answers the host, in the thread of the test.
+
+    `ack` says when the printer acknowledges the swaths it has received:
+
+    - `"pause"`: when the host stops sending and waits for the
+      acknowledgement.  This is the default: it is what the flow control of
+      LPW-1 asks for, and it is the only policy that measures what the host
+      does rather than what the printer does.
+    - `"swath"`: after every swath.
+    - `"count"`: after every `ack_every` swaths.
+    - `"never"`: not at all.
+
+    `state_every` makes the printer send a STATE frame every so many swaths,
+    so that a host that waits for an acknowledgement sees that the printer is
+    still there.
+
+    The printer counts two things.  `max_outstanding` is the largest number
+    of swaths that were not acknowledged yet, and `max_burst` is the largest
+    number of swaths that arrived between two pauses of the host: that is
+    the number of swaths the host sent without waiting for anything.
+    """
 
     def __init__(
         self,
         capabilities: dict | None = None,
         *,
+        ack: str = "pause",
+        ack_every: int | None = None,
+        state_every: int | None = None,
+        state_interval: float | None = None,
         error_code: int | None = None,
         error_at: str = "JOB_START",
         silent: bool = False,
         stop_after: str | None = None,
-        corrupt_crc: bool = False,
-        ack_every: int | None = None,
+        corrupt_crc: str | None = None,
+        noise: int = 0,
     ) -> None:
         self.capabilities = dict(capabilities if capabilities is not None else default_capabilities())
+        self.ack = ack
+        self.ack_every = ack_every if ack_every is not None else lpw1.WINDOW_SWATHS
+        self.state_every = state_every
+        self.state_interval = state_interval
         self.error_code = error_code
         self.error_at = error_at
         self.silent = silent
         self.stop_after = stop_after
         self.corrupt_crc = corrupt_crc
-        self.ack_every = ack_every if ack_every is not None else lpw1.WINDOW_SWATHS
+        self.noise = noise
 
         self.received: list[Any] = []
         self.job_id: int | None = None
@@ -147,12 +176,15 @@ class FakePrinter:
         self.rows = 0
         self.outstanding = 0
         self.max_outstanding = 0
+        self.burst = 0
+        self.max_burst = 0
         self.state = "idle"
 
         self._link: MemoryLink | None = None
         self._decoder = lpw1.StreamDecoder()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._last_state = time.monotonic()
         self._corrupt_next = corrupt_crc
 
     # -- the printer's side ---------------------------------------------------
@@ -193,21 +225,48 @@ class FakePrinter:
     def _serve(self) -> None:
         assert self._link is not None
         while not self._stop.is_set():
-            data = self._link.take(0.05)
+            data = self._link.take(0.02)
             if not data:
+                self._pause()
+                self._maybe_state()
                 continue
             for frame in self._decoder.feed(data):
                 self._handle(frame)
                 if self._stop.is_set():
                     break
 
+    def _maybe_state(self) -> None:
+        """A printer that keeps saying that it is still there."""
+        if not self.state_interval:
+            return
+        now = time.monotonic()
+        if now - self._last_state < self.state_interval:
+            return
+        self._last_state = now
+        self._send_state(committed=0, state=lpw1.S_PRINTING)
+
+    def _pause(self) -> None:
+        """The host has stopped sending: a burst of swaths is over."""
+        self.max_burst = max(self.max_burst, self.burst)
+        self.burst = 0
+        if self.ack == "pause" and self.outstanding:
+            self._acknowledge()
+
+    def _acknowledge(self) -> None:
+        """Tell the host that the swaths it sent are acknowledged."""
+        self._send(lpw1.T_DATA_ACK, lpw1.encode_body(lpw1.T_DATA_ACK, job_id=self.job_id))
+        self.outstanding = 0
+
     def _send(self, type_: int, payload: bytes = b"") -> None:
         if self.silent or self._link is None:
             return
         raw = lpw1.encode(type_, payload)
-        if self._corrupt_next:
-            self._corrupt_next = False
+        if self.corrupt_crc is not None and lpw1.TYPE_NAMES.get(type_) == self.corrupt_crc:
+            self.corrupt_crc = None
             raw = raw[:-1] + bytes([raw[-1] ^ 0xFF])
+        if self.noise:
+            raw = b"\x00" * self.noise + raw
+            self.noise = 0
         self._link.deliver(raw)
 
     def _handle(self, frame: Any) -> None:
@@ -243,15 +302,24 @@ class FakePrinter:
             self.swaths += 1
             self.rows += body["rows"]
             self.outstanding += 1
+            self.burst += 1
             self.max_outstanding = max(self.max_outstanding, self.outstanding)
-            if self.outstanding >= self.ack_every:
-                self._send(lpw1.T_DATA_ACK, lpw1.encode_body(lpw1.T_DATA_ACK, job_id=self.job_id))
-                self.outstanding = 0
+            if self.ack == "swath":
+                self._acknowledge()
+            elif self.ack == "count" and self.outstanding >= self.ack_every:
+                self._acknowledge()
+            if self.state_every and self.swaths % self.state_every == 0:
+                self._send_state(committed=0, state=lpw1.S_PRINTING)
             self._maybe_error("SWATH")
         elif frame.type == lpw1.T_JOB_END:
             self._send_progress()
         elif frame.type == lpw1.T_COMMIT:
             self.state = "idle"
+            code = self.error_code
+            if self._error_due("COMMIT"):
+                name = lpw1.ERROR_NAMES.get(code, str(code))
+                self._send_error(code, f"the fake printer reports {name}")
+                return
             self._send_state(committed=1)
         elif frame.type == lpw1.T_CANCEL:
             self.state = "idle"
@@ -275,13 +343,13 @@ class FakePrinter:
             ),
         )
 
-    def _send_state(self, committed: int) -> None:
+    def _send_state(self, committed: int, state: int = lpw1.S_IDLE) -> None:
         page = self.page or {}
         self._send(
             lpw1.T_STATE,
             lpw1.encode_body(
                 lpw1.T_STATE,
-                state=lpw1.S_IDLE,
+                state=state,
                 tray=page.get("tray", 1),
                 media=0,
                 duplex=0,
@@ -301,8 +369,15 @@ class FakePrinter:
         )
 
     def _maybe_error(self, where: str) -> None:
-        if self.error_code is None or self.error_at != where:
+        code = self.error_code
+        if not self._error_due(where):
             return
-        name = lpw1.ERROR_NAMES.get(self.error_code, str(self.error_code))
-        self._send_error(self.error_code, f"the fake printer reports {name}")
+        name = lpw1.ERROR_NAMES.get(code, str(code))
+        self._send_error(code, f"the fake printer reports {name}")
+
+    def _error_due(self, where: str) -> bool:
+        """True when an error is to be reported at this point of the job."""
+        if self.error_code is None or self.error_at != where:
+            return False
         self.error_code = None
+        return True

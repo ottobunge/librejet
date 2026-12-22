@@ -8,6 +8,11 @@ state, stops on an error that aborts the job, cancels on request, closes the
 job the way `docs/PROTOCOL.md` describes and waits for the printer to be
 idle again.
 
+When the session gives up on a job that is still open, it tells the printer
+to stop with a `CANCEL` before it raises, once and best effort: the golden
+vector `errors.hex` shows the host cancelling after an error that aborts a
+job.
+
 Every timeout and every error becomes one exception, `SessionError`, and its
 message names the frame or the condition that caused it.  Where
 `docs/PROTOCOL.md` leaves a rule open, the reading that sends less is used;
@@ -84,6 +89,7 @@ class SessionResult:
     progress: dict | None = None
     printer_state: dict | None = None
     errors: tuple[dict, ...] = field(default_factory=tuple)
+    warnings: tuple[str, ...] = field(default_factory=tuple)
 
 
 def _decode(type_: int, payload: bytes, what: str) -> dict:
@@ -181,11 +187,15 @@ class Session:
         self.last_state: dict | None = None
         self.last_progress: dict | None = None
         self.errors: list[dict] = []
+        self.warnings: list[str] = []
         self.frames_sent = 0  # the frames of the job that have gone out
         self._decoder = lpw1.StreamDecoder(on_error=self._on_damage)
         self._pending: list[Any] = []
         self._outstanding = 0
         self._cancelled = False
+        self._was_cancelled = False
+        self._cancel_sent = False
+        self._job_closed = False
         self._job_id: int | None = None
 
     # -- the printer's side --------------------------------------------------
@@ -249,22 +259,40 @@ class Session:
         capabilities = self.handshake()
         self._check(plan, capabilities)
         self._job_id = plan.job_id
+        try:
+            self._send_frames(plan)
+            if self._was_cancelled:
+                return self._result("cancelled")
+            self._await_idle()
+        except SessionError as error:
+            self._cancel_after_failure(error)
+            raise
+        return self._result("done")
 
+    def _send_frames(self, plan: JobPlan) -> None:
+        """Send the frames of the job, and follow the printer on the way."""
         for frame in plan.frames:
             if self._cancel_now():
                 self._send_cancel()
-                return self._result("cancelled")
+                self._job_closed = True
+                self._was_cancelled = True
+                return
             if frame.type == lpw1.T_SWATH:
-                while self._outstanding >= lpw1.WINDOW_SWATHS:
-                    self._next_frame(time.monotonic() + self.timeout, what="DATA_ACK")
+                if self._outstanding >= lpw1.WINDOW_SWATHS:
+                    # The window is full: wait for the printer to
+                    # acknowledge.  The deadline is set once, so that frames
+                    # that arrive in the meantime do not make the host wait
+                    # for ever.
+                    deadline = time.monotonic() + self.timeout
+                    while self._outstanding >= lpw1.WINDOW_SWATHS:
+                        self._next_frame(deadline, what="DATA_ACK")
             self._send(frame.raw)
             self.frames_sent += 1
             if frame.type == lpw1.T_SWATH:
                 self._outstanding += 1
+            if frame.type == lpw1.T_COMMIT:
+                self._job_closed = True
             self._poll()
-
-        self._await_idle()
-        return self._result("done")
 
     def _check(self, plan: JobPlan, capabilities: dict) -> None:
         """Refuse a job the printer cannot print, before anything is sent."""
@@ -319,6 +347,27 @@ class Session:
             return
         self._send(lpw1.encode(lpw1.T_CANCEL, lpw1.encode_body(lpw1.T_CANCEL, job_id=self._job_id)))
 
+    def _cancel_after_failure(self, error: SessionError) -> None:
+        """Tell the printer to stop, best effort, when the host gives up.
+
+        The printer is told once, before the error is raised, and the link's
+        own timeout bounds the wait: the golden vector `errors.hex` shows the
+        host cancelling after an error that aborts the job, and a job the
+        host has given up on should not keep the printer busy.  When the
+        CANCEL cannot go out either, the message says both.
+        """
+        if self._job_id is None or self._job_closed or self._cancel_sent:
+            return
+        try:
+            self._send_cancel()
+            self._cancel_sent = True
+        except SessionError as cancel_error:
+            raise SessionError(
+                f"{error}; and the CANCEL could not be sent: {cancel_error}",
+                code=error.code,
+                frame=error.frame,
+            ) from error
+
     def _next_frame(self, deadline: float, what: str = "frame", optional: bool = False) -> Any:
         """The next frame the printer sends.
 
@@ -336,7 +385,7 @@ class Session:
             if remaining <= 0:
                 if optional:
                     return None
-                raise SessionError(f"no {what} within {self.timeout:.1f} s")
+                raise SessionError(f"no {what} within {self.timeout:.1f} s{self._note()}")
             try:
                 data = self.link.recv(remaining)
             except LinkError as error:
@@ -372,18 +421,43 @@ class Session:
             body = _decode(lpw1.T_ERROR, frame.payload, "ERROR frame")
             if body["code"] in lpw1.JOB_ABORTING_ERRORS:
                 name = lpw1.ERROR_NAMES.get(body["code"], str(body["code"]))
-                raise SessionError(
-                    f"the printer reported {name} ({body['code']}): {body['message']}",
-                    code=body["code"],
-                    frame="ERROR",
-                )
+                message = f"the printer reported {name} ({body['code']}): {body['message']}"
+                # The job has aborted: the host tells the printer to stop,
+                # the way the golden vector `errors.hex` shows.
+                try:
+                    self._send_cancel()
+                    self._cancel_sent = True
+                except SessionError as cancel_error:
+                    message += f"; and the CANCEL could not be sent: {cancel_error}"
+                raise SessionError(message, code=body["code"], frame="ERROR")
             self.errors.append(body)
             return
         # A DEBUG frame and a frame of a type this host does not know are
         # left alone: `docs/PROTOCOL.md` says nothing about them.
 
     def _on_damage(self, code: int, message: str) -> None:
+        """What the decoder has to say about the stream.
+
+        Bytes that were skipped before the next magic are a warning: the
+        stream is still readable and the job goes on.  A frame with a wrong
+        checksum is not: the stream cannot be trusted after that, so the
+        session stops and the printer is told to stop as well.
+        """
+        if message.startswith("skipped "):
+            self.warnings.append(message)
+            return
         raise SessionError(f"the printer sent a damaged frame: {message}", code=code)
+
+    def _note(self) -> str:
+        """What the printer said while the host was waiting."""
+        if not self.errors:
+            return ""
+        said = "; ".join(
+            f"{lpw1.ERROR_NAMES.get(error['code'], error['code'])} ({error['code']}): "
+            f"{error['message']}"
+            for error in self.errors
+        )
+        return f", after the printer reported {said}"
 
     # -- cancelling ----------------------------------------------------------
 
@@ -404,6 +478,7 @@ class Session:
             progress=self.last_progress,
             printer_state=self.last_state,
             errors=tuple(self.errors),
+            warnings=tuple(self.warnings),
         )
 
 

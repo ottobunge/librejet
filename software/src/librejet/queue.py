@@ -1,14 +1,16 @@
 """A print queue: a directory of waiting jobs.
 
 Every job in the queue has a record `<id>.json` and its framed stream
-`<id>.lpw` in the queue's directory.  The record is small: the id of the job,
-the profile it was built for, the file it came from, the time it was added
-and its state.
+`<id>.lpw` in the queue's directory.  The record is small: the version of
+the record, the id of the job, the profile it was built for, the file it
+came from, the time it was added and its state.
 
 The jobs are served first in first out, one printer at a time.  The ids are
 never repeated: the last id that was handed out is kept in `last-id` in the
-queue's directory, so a queue that is opened again does not give a job an id
-that was used before.
+queue's directory, and the next id is one more than the highest id in use,
+so a queue that is opened again does not give a job an id that was used
+before.  A record is written in one step, so that a reader never sees half
+of it.
 
 The states are `waiting`, `sending`, `done`, `failed` and `cancelled`.
 
@@ -27,6 +29,7 @@ from .session import read_job, rewrite_job_id
 __all__ = ["JobRecord", "Queue", "QueueError", "STATES"]
 
 STATES = ("waiting", "sending", "done", "failed", "cancelled")
+RECORD_VERSION = 1
 
 
 class QueueError(RuntimeError):
@@ -45,6 +48,7 @@ class JobRecord:
 
     def as_dict(self) -> dict:
         return {
+            "version": RECORD_VERSION,
             "id": self.id,
             "profile": self.profile,
             "source": self.source,
@@ -54,8 +58,13 @@ class JobRecord:
 
     @classmethod
     def from_dict(cls, data: dict) -> "JobRecord":
+        if not isinstance(data, dict):
+            raise QueueError("the job record is not a JSON object")
+        version = data.get("version")
+        if version != RECORD_VERSION:
+            raise QueueError(f"the job record has the version {version!r}, not {RECORD_VERSION}")
         try:
-            return cls(
+            record = cls(
                 id=int(data["id"]),
                 profile=str(data["profile"]),
                 source=str(data["source"]),
@@ -64,6 +73,9 @@ class JobRecord:
             )
         except (KeyError, TypeError, ValueError) as error:
             raise QueueError(f"the job record is not readable: {error}") from error
+        if record.state not in STATES:
+            raise QueueError(f"the job {record.id} is {record.state!r}, which is not a state")
+        return record
 
     def describe(self) -> str:
         return (
@@ -103,23 +115,33 @@ class Queue:
     # -- the ids --------------------------------------------------------------
 
     def last_id(self) -> int:
-        """The last id the queue handed out, 0 when it never did."""
+        """The last id the queue handed out, 0 when it never did.
+
+        The file holds one number.  When it is there and cannot be read,
+        that is an error the operator has to see: a queue that cannot tell
+        which ids it gave out must not hand the same id out twice.
+        """
+        path = self._last_id_path
         try:
-            text = self._last_id_path.read_text(encoding="utf-8").strip()
+            text = path.read_text(encoding="utf-8").strip()
         except FileNotFoundError:
             return 0
         except OSError as error:
-            raise QueueError(f"{self._last_id_path}: {error}") from error
+            raise QueueError(f"{path}: {error}") from error
         try:
             return int(text)
-        except ValueError:
-            return 0
+        except ValueError as error:
+            raise QueueError(f"{path}: {text!r} is not a job id") from error
 
     def _write_last_id(self, job_id: int) -> None:
-        try:
-            self._last_id_path.write_text(f"{job_id}\n", encoding="utf-8")
-        except OSError as error:
-            raise QueueError(f"{self._last_id_path}: {error}") from error
+        self._write_file(self._last_id_path, f"{job_id}\n")
+
+    def _next_id(self) -> int:
+        """The id of the next job: one more than the highest one in use."""
+        highest = self.last_id()
+        for record in self.records():
+            highest = max(highest, record.id)
+        return highest + 1
 
     # -- the jobs -------------------------------------------------------------
 
@@ -137,7 +159,7 @@ class Queue:
         except OSError as error:
             raise QueueError(f"{source}: {error}") from error
         plan = read_job(data)
-        job_id = self.last_id() + 1
+        job_id = self._next_id()
         try:
             self.job_path(job_id).write_bytes(rewrite_job_id(plan, job_id))
         except OSError as error:
@@ -213,7 +235,22 @@ class Queue:
 
     def _write(self, record: JobRecord) -> None:
         path = self.record_path(record.id)
+        self._write_file(path, json.dumps(record.as_dict(), indent=2) + "\n")
+
+    def _write_file(self, path: Path, text: str) -> None:
+        """Write a file in one step, so that a reader never sees half of it.
+
+        The text goes to a file beside the one it replaces and that file
+        takes its place with `os.replace`, which is atomic on a POSIX file
+        system.
+        """
+        temporary = path.with_name(f".{path.name}.new")
         try:
-            path.write_text(json.dumps(record.as_dict(), indent=2) + "\n", encoding="utf-8")
+            temporary.write_text(text, encoding="utf-8")
+            os.replace(temporary, path)
         except OSError as error:
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
             raise QueueError(f"{path}: {error}") from error

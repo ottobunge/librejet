@@ -11,6 +11,9 @@ here:
   how the firmware simulator is driven.
 - `MemoryLink` over two in-memory byte buffers, for the tests.
 
+Neither `send` nor `recv` waits for ever: a device or a program that does
+not read, or a printer that does not answer, ends in a `LinkError`.
+
 Standard library only.
 """
 from __future__ import annotations
@@ -169,13 +172,14 @@ class ProcessLink(_Closable):
     shell would split it, without a shell.
     """
 
-    def __init__(self, command: Sequence[str] | str, *, cwd: str | None = None) -> None:
+    def __init__(self, command: Sequence[str] | str, *, cwd: str | None = None, timeout: float = 1.0) -> None:
         if isinstance(command, str):
             command = shlex.split(command)
         parts = [str(part) for part in command]
         if not parts:
             raise LinkError("no program to run")
         self.command = parts
+        self.timeout = timeout
         self._closed = False
         try:
             self._process = subprocess.Popen(
@@ -187,6 +191,7 @@ class ProcessLink(_Closable):
             )
         except OSError as error:
             raise LinkError(f"{' '.join(parts)}: {error}") from error
+        self.pid = self._process.pid
 
     def _stdin(self) -> int:
         if self._process.stdin is None:
@@ -200,10 +205,27 @@ class ProcessLink(_Closable):
 
     def send(self, data: bytes) -> None:
         fd = self._stdin()
+        # The write end does not block: the loop below waits for room with
+        # `select`, so a program that does not read cannot hold the host
+        # for ever.
+        try:
+            os.set_blocking(fd, False)
+        except OSError as error:  # pragma: no cover - the pipe is ours
+            raise LinkError(f"{' '.join(self.command)}: {error}") from error
         view = memoryview(bytes(data))
         while view:
             try:
+                _, ready, _ = select.select([], [fd], [], self.timeout)
+            except OSError as error:
+                raise LinkError(f"{' '.join(self.command)}: {error}") from error
+            if not ready:
+                raise LinkError(
+                    f"{' '.join(self.command)} did not read for {self.timeout:.1f} s"
+                )
+            try:
                 written = os.write(fd, view)
+            except BlockingIOError:
+                continue
             except BrokenPipeError as error:
                 raise LinkError(f"{' '.join(self.command)} stopped reading") from error
             except OSError as error:
@@ -241,9 +263,10 @@ class ProcessLink(_Closable):
         if self._process.poll() is None:
             self._process.terminate()
             try:
-                self._process.wait(timeout=1.0)
-            except subprocess.TimeoutExpired:  # pragma: no cover - the program ignores it
+                self._process.wait(timeout=self.timeout)
+            except subprocess.TimeoutExpired:
                 self._process.kill()
+                self._process.wait()  # the child is gone, not a zombie
 
 
 class MemoryLink(_Closable):

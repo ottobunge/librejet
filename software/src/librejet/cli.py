@@ -238,6 +238,8 @@ def _send(args: argparse.Namespace) -> int:
     print(f"the job {result.job_id} is {result.state}")
     for error in result.errors:
         print(f"the job {result.job_id} reported {error['code']}: {error['message']}")
+    for warning in result.warnings:
+        print(f"the job {result.job_id}: {warning}")
     return 0
 
 
@@ -332,39 +334,47 @@ def _queue_cancel(args: argparse.Namespace) -> int:
 
 def _queue_run(args: argparse.Namespace) -> int:
     queue = Queue(args.dir)
-    link = open_link(args)
     failures = 0
-    try:
-        while True:
-            record = queue.next_waiting()
-            if record is None:
-                if not args.forever:
-                    break
-                time.sleep(max(0.05, args.poll))
-                continue
-            queue.set_state(record.id, "sending")
+    while True:
+        record = queue.next_waiting()
+        if record is None:
+            if not args.forever:
+                break
+            time.sleep(max(0.05, args.poll))
+            continue
+        queue.set_state(record.id, "sending")
 
-            def cancelled(job_id: int = record.id) -> bool:
-                try:
-                    return queue.get(job_id).state == "cancelled"
-                except QueueError:
-                    return False
+        def cancelled(job_id: int = record.id) -> bool:
+            try:
+                return queue.get(job_id).state == "cancelled"
+            except QueueError:
+                return False
 
+        # The link is opened for every job: a printer that was unplugged
+        # while the queue was running is found again when the next job
+        # starts.
+        try:
+            link = open_link(args)
+        except LinkError as error:
+            failures += 1
+            queue.set_state(record.id, "failed")
+            print(f"librejet: the job {record.id} failed: {error}", file=sys.stderr)
+            continue
+        try:
             session = Session(
                 link,
                 timeout=args.timeout,
                 cancel_check=cancelled,
             )
-            try:
-                result = session.run(queue.job_path(record.id).read_bytes())
-            except SessionError as error:
-                failures += 1
-                queue.set_state(record.id, "failed")
-                print(f"librejet: the job {record.id} failed: {error}", file=sys.stderr)
-                continue
-            state = "cancelled" if result.state == "cancelled" else "done"
-            queue.set_state(record.id, state)
-            print(f"the job {record.id} is {state}")
-    finally:
-        _close(link)
+            result = session.run(queue.job_path(record.id).read_bytes())
+        except SessionError as error:
+            failures += 1
+            queue.set_state(record.id, "failed")
+            print(f"librejet: the job {record.id} failed: {error}", file=sys.stderr)
+            continue
+        finally:
+            _close(link)
+        state = "cancelled" if result.state == "cancelled" else "done"
+        queue.set_state(record.id, state)
+        print(f"the job {record.id} is {state}")
     return 1 if failures else 0

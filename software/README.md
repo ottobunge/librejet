@@ -102,17 +102,35 @@ Every timeout, every damaged frame and every error of the printer becomes
 one exception, `librejet.session.SessionError`, and its message names the
 frame or the condition that caused it.
 
+When the host gives up on a job that is still open -- a timeout, a checksum
+that does not match, a link that fails -- it tells the printer to stop with
+a `CANCEL` before it raises, once, best effort.  When the `CANCEL` cannot go
+out either, the message says both.
+
 ### The queue
 
 The queue is a directory.  Every job in it has a record `<id>.json` -- the
-id, the profile, the file it came from, the time and the state -- and its
-framed stream `<id>.lpw`.  The jobs are served first in first out, one
-printer at a time, and the states are `waiting`, `sending`, `done`, `failed`
-and `cancelled`.  The ids are never repeated: the last id that was handed
-out is kept in `last-id` in the queue's directory, so a queue that is opened
-again does not give a job an id that was used before.  The copy of the job
-in the queue carries the id the queue gave it, so the id on the wire and the
-id of the record are the same.
+version of the record, the id, the profile, the file it came from, the time
+and the state -- and its framed stream `<id>.lpw`.  The jobs are served first
+in first out, one printer at a time, and the states are `waiting`, `sending`,
+`done`, `failed` and `cancelled`.  The ids are never repeated: the last id
+that was handed out is kept in `last-id` in the queue's directory, and the
+next id is one more than the highest id in use, so a queue that is opened
+again does not give a job an id that was used before.  A `last-id` that
+exists and cannot be read is an error, not a reason to start again at one.
+A record of another version, or with a state this software does not know, is
+refused.  A record is written in one step, so that a reader never sees half
+of it.  The copy of the job in the queue carries the id the queue gave it,
+so the id on the wire and the id of the record are the same.
+
+`queue run` opens the link for every job, so a printer that was unplugged
+while the queue was running is found again when the next job starts.
+
+A job that was left in `sending` -- the queue was killed, or the machine
+lost its power while the job was on its way -- is **not** printed again:
+`queue run` only serves the jobs that wait.  The operator looks at
+`queue list`, and either waits for the printer to be free and puts the job
+back with `queue add`, or cancels it with `queue cancel ID`.
 
 ### What this host reads where the protocol leaves a rule open
 
@@ -123,7 +141,8 @@ needed, this host took the reading that sends less:
   says neither which swaths nor how many it acknowledges.  The host reads
   it as freeing every swath that went out since the last `DATA_ACK`, and it
   waits for a `DATA_ACK` when the window is full.  The window counts the
-  swaths of the whole job, not of a page.
+  swaths of the whole job, not of a page.  The wait has a deadline of its
+  own: frames that arrive while the host waits do not make it wait longer.
 - **The swath height.**  The document does not say that the host has to cut
   the page into the swaths the printer announces.  The host refuses a job
   whose swath is taller than the swath the printer announces, and accepts a
@@ -133,15 +152,17 @@ needed, this host took the reading that sends less:
   them in that order and waits for that `STATE`.  A `PROGRESS` frame may
   come before or after the `JOB_END`, the vectors differ, so the host takes
   it wherever it comes.
-- **An error that aborts the job.**  The host stops the session and reports
-  the code and the message.  It does not send a `CANCEL` of its own: the
-  document does not say that it must, and a `CANCEL` is a frame the printer
-  does not need.  A `CANCEL` goes out when the caller asks for it.
+- **An error that aborts the job.**  The host stops the session, tells the
+  printer to stop with a `CANCEL` for that job, and reports the code and the
+  message.  The golden vector `errors.hex` shows the host cancelling after
+  an error that aborts a job.
 - **The states.**  The host waits for the state `idle`.  A state `error` or
   `offline` stops the session.
 - **Unknown frames.**  A frame of a type the host does not know, and a
-  `DEBUG` frame, are left alone.  A frame with a wrong checksum stops the
-  session: the stream cannot be trusted after that.
+  `DEBUG` frame, are left alone.  Bytes that were skipped before the next
+  magic are a warning: the stream is still readable and the job goes on.  A
+  frame with a wrong checksum stops the session: the stream cannot be
+  trusted after that.
 - **The capabilities document.**  The host runs `validate_capabilities` on
   the answer of the printer, and `validate_page` and `validate_swath` on the
   job, before it sends anything of the job.

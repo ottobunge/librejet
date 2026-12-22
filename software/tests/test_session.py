@@ -1,6 +1,7 @@
 """Tests for the session: the host side of one job."""
 from __future__ import annotations
 
+import threading
 import time
 
 import pytest
@@ -11,7 +12,7 @@ from librejet.job import build_job
 from librejet.lpw1 import lpw1
 from librejet.raster import load_pbm
 from librejet.session import Session, SessionError
-from librejet.transport import MemoryLink
+from librejet.transport import LinkError, MemoryLink
 
 
 def send(job, printer, **kwargs):
@@ -25,6 +26,42 @@ def send(job, printer, **kwargs):
         printer.stop()
 
 
+def run_within(seconds: float, function, *args, **kwargs):
+    """Run something in a thread, and fail when it takes too long.
+
+    A host that waits for ever is a failure, not a test that never ends.
+    """
+    outcome: dict = {}
+
+    def target():
+        try:
+            outcome["value"] = function(*args, **kwargs)
+        except BaseException as error:  # noqa: BLE001 - it is raised again below
+            outcome["error"] = error
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    thread.join(seconds)
+    if thread.is_alive():
+        raise AssertionError(f"the session did not stop within {seconds} s")
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome.get("value")
+
+
+def wait_for(printer, name: str, timeout: float = 5.0) -> bool:
+    """Wait until the printer has received a frame of that name."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if name in printer.names():
+            return True
+        time.sleep(0.001)
+    return False
+
+
+WINDOW_JOB = fakeprinter.a_job(rows=8, swaths=40)
+
+
 def test_a_job_of_more_than_one_window_completes():
     """The window is never exceeded, and the job still goes through."""
     swaths = lpw1.WINDOW_SWATHS + 1
@@ -34,6 +71,54 @@ def test_a_job_of_more_than_one_window_completes():
     assert printer.swaths == swaths
     assert printer.max_outstanding <= lpw1.WINDOW_SWATHS
     assert printer.names()[-2:] == ["JOB_END", "COMMIT"]
+
+
+# -- the flow control window ------------------------------------------------
+
+
+def test_the_window_is_never_exceeded_when_the_printer_acknowledges_every_swath():
+    """The printer acknowledges every swath: one swath is outstanding."""
+    printer = fakeprinter.FakePrinter(ack="swath")
+    result = send(WINDOW_JOB, printer, timeout=2.0)
+    assert result.state == "done"
+    assert printer.swaths == 40
+    assert printer.max_outstanding == 1
+
+
+def test_the_window_is_never_exceeded_when_the_printer_acknowledges_every_sixteenth():
+    """The printer acknowledges every window: the window is outstanding."""
+    printer = fakeprinter.FakePrinter(ack="count", ack_every=lpw1.WINDOW_SWATHS)
+    result = send(WINDOW_JOB, printer, timeout=2.0)
+    assert result.state == "done"
+    assert printer.swaths == 40
+    assert printer.max_outstanding == lpw1.WINDOW_SWATHS
+
+
+def test_the_host_stops_after_the_window_when_the_printer_never_acknowledges():
+    """The host sends the window and then waits, and it does wait no more."""
+    printer = fakeprinter.FakePrinter(ack="never")
+    with pytest.raises(SessionError) as failure:
+        run_within(20.0, send, WINDOW_JOB, printer, timeout=0.5)
+    assert "DATA_ACK" in str(failure.value)
+    assert printer.swaths == lpw1.WINDOW_SWATHS
+
+
+def test_the_host_waits_for_the_acknowledgement_while_the_printer_talks():
+    """The printer keeps talking and acknowledges late: the job goes on."""
+    printer = fakeprinter.FakePrinter(ack="pause", state_interval=0.05)
+    result = send(WINDOW_JOB, printer, timeout=5.0)
+    assert result.state == "done"
+    assert printer.swaths == 40
+    assert printer.max_outstanding == lpw1.WINDOW_SWATHS
+
+
+def test_the_host_stops_when_the_printer_talks_and_never_acknowledges():
+    """Frames that arrive while the host waits do not make it wait for ever."""
+    printer = fakeprinter.FakePrinter(ack="never", state_interval=0.05)
+    with pytest.raises(SessionError) as failure:
+        run_within(20.0, send, WINDOW_JOB, printer, timeout=0.5)
+    assert "DATA_ACK" in str(failure.value)
+    assert printer.swaths == lpw1.WINDOW_SWATHS
 
 
 def test_the_job_is_sent_in_the_order_the_frames_are_in():
@@ -86,6 +171,80 @@ def test_an_error_that_aborts_the_job_stops_the_session(code):
         send(fakeprinter.a_job(), printer)
     assert failure.value.code == code
     assert lpw1.ERROR_NAMES[code] in str(failure.value)
+
+
+def test_the_host_cancels_the_job_after_an_error_that_aborts_it():
+    """The host tells the printer to stop, the way the golden vector shows."""
+    printer = fakeprinter.FakePrinter(error_code=lpw1.E_JAM, error_at="JOB_START")
+    link = MemoryLink()
+    printer.start(link)
+    try:
+        session = Session(link, timeout=2.0)
+        with pytest.raises(SessionError) as failure:
+            session.run(fakeprinter.a_job())
+        assert failure.value.code == lpw1.E_JAM
+        assert wait_for(printer, "CANCEL")
+    finally:
+        printer.stop()
+
+
+def test_the_host_cancels_the_job_when_it_gives_up_on_a_timeout():
+    """A job the host gives up on is cancelled, best effort."""
+    printer = fakeprinter.FakePrinter(ack="never")
+    link = MemoryLink()
+    printer.start(link)
+    try:
+        session = Session(link, timeout=0.5)
+        with pytest.raises(SessionError):
+            session.run(WINDOW_JOB)
+        assert wait_for(printer, "CANCEL")
+    finally:
+        printer.stop()
+
+
+def test_the_host_cancels_the_job_when_a_checksum_is_wrong():
+    """A stream that cannot be trusted stops the job, and the printer too."""
+    printer = fakeprinter.FakePrinter(corrupt_crc="DATA_ACK")
+    link = MemoryLink()
+    printer.start(link)
+    try:
+        session = Session(link, timeout=2.0)
+        with pytest.raises(SessionError) as failure:
+            session.run(WINDOW_JOB)
+        assert failure.value.code == lpw1.E_CRC
+        assert wait_for(printer, "CANCEL")
+    finally:
+        printer.stop()
+
+
+def test_the_message_says_both_when_the_job_and_the_cancel_fail():
+    """When the CANCEL cannot go out either, the message says both."""
+
+    class Unplugged(MemoryLink):
+        """A link whose printer was unplugged while the job was on its way."""
+
+        def __init__(self):
+            super().__init__()
+            self.sends = 0
+
+        def send(self, data: bytes) -> None:
+            self.sends += 1
+            if self.sends > 2:
+                raise LinkError("the device is gone")
+            super().send(data)
+
+    printer = fakeprinter.FakePrinter()
+    link = Unplugged()
+    printer.start(link)
+    try:
+        session = Session(link, timeout=2.0)
+        with pytest.raises(SessionError) as failure:
+            session.run(fakeprinter.a_job())
+        message = str(failure.value)
+        assert "the device is gone" in message
+        assert "CANCEL" in message
+    finally:
+        printer.stop()
 
 
 def test_an_error_that_does_not_abort_the_job_is_kept():
@@ -151,10 +310,27 @@ def test_a_printer_that_stops_in_the_middle_times_out():
 
 
 def test_a_frame_with_a_wrong_checksum_stops_the_session():
-    printer = fakeprinter.FakePrinter(corrupt_crc=True)
+    printer = fakeprinter.FakePrinter(corrupt_crc="HELLO")
     with pytest.raises(SessionError) as failure:
         send(fakeprinter.a_job(), printer)
     assert failure.value.code == lpw1.E_CRC
+
+
+def test_bytes_that_were_skipped_are_a_warning_and_the_job_goes_on():
+    """Bytes before the next magic are a warning, not the end of the job."""
+    printer = fakeprinter.FakePrinter(noise=3)
+    result = send(fakeprinter.a_job(), printer)
+    assert result.state == "done"
+    assert result.warnings
+    assert "skipped" in result.warnings[0]
+
+
+def test_the_timeout_names_the_errors_the_printer_reported():
+    """An error that does not abort the job is not lost in the timeout."""
+    printer = fakeprinter.FakePrinter(error_code=lpw1.E_BUSY, error_at="COMMIT")
+    with pytest.raises(SessionError) as failure:
+        send(fakeprinter.a_job(), printer, timeout=0.5)
+    assert "BUSY" in str(failure.value)
 
 
 def test_the_progress_and_the_state_of_the_printer_are_kept():
