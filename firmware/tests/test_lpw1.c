@@ -509,17 +509,20 @@ static void test_row_bytes(void)
 /* ---- the streaming parser ---------------------------------------------------- */
 
 typedef struct {
-  uint8_t    types[32];
-  size_t     count;
+  uint8_t     types[32];
+  uint64_t    offsets[32];
+  size_t      count;
   lp_status_t errors[32];
-  size_t     error_count;
+  uint64_t    error_offsets[32];
+  size_t      error_count;
 } collector_t;
 
-static void collect_frame(void *user, const lp_frame_t *frame)
+static void collect_frame(void *user, const lp_frame_t *frame, uint64_t offset)
 {
   collector_t *c = (collector_t *)user;
   if (c->count < sizeof c->types / sizeof c->types[0]) {
     c->types[c->count] = frame->type;
+    c->offsets[c->count] = offset;
   }
   c->count++;
 }
@@ -527,9 +530,9 @@ static void collect_frame(void *user, const lp_frame_t *frame)
 static void collect_error(void *user, lp_status_t status, uint64_t offset)
 {
   collector_t *c = (collector_t *)user;
-  (void)offset;
   if (c->error_count < sizeof c->errors / sizeof c->errors[0]) {
     c->errors[c->error_count] = status;
+    c->error_offsets[c->error_count] = offset;
   }
   c->error_count++;
 }
@@ -565,7 +568,7 @@ static void test_stream_splits_and_resyncs(void)
 
   for (i = 0; i < whole_len; i += 3u) {
     size_t chunk = (whole_len - i < 3u) ? whole_len - i : 3u;
-    CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk), LP_OK);
+    CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk, NULL), LP_OK);
   }
   CHECK_INT(seen.count, 2);
   if (seen.count == 2) {
@@ -596,10 +599,10 @@ static void test_stream_waits_for_a_complete_frame(void)
   parser.user = &seen;
 
   for (i = 0; i + 1u < len; i++) {
-    CHECK_STATUS(lp_stream_feed(&parser, raw + i, 1), LP_OK);
+    CHECK_STATUS(lp_stream_feed(&parser, raw + i, 1, NULL), LP_OK);
     CHECK_INT(seen.count, 0); /* a partial frame waits for more */
   }
-  CHECK_STATUS(lp_stream_feed(&parser, raw + len - 1u, 1), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, raw + len - 1u, 1, NULL), LP_OK);
   CHECK_INT(seen.count, 1);
   CHECK_INT(seen.types[0], LP_T_JOB_START);
   CHECK_INT(lp_stream_buffered(&parser), 0);
@@ -629,7 +632,7 @@ static void test_stream_skips_a_damaged_frame(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, whole, len_a + len_b), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, whole, len_a + len_b, NULL), LP_OK);
 
   CHECK_INT(seen.count, 1);
   if (seen.count == 1) {
@@ -653,7 +656,7 @@ static void test_stream_reports_oversize_and_bad_magic(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, LP_HEADER_SIZE), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, raw, LP_HEADER_SIZE, NULL), LP_OK);
   CHECK_INT(seen.count, 0);
   CHECK_INT(seen.error_count, 1);
   if (seen.error_count == 1) {
@@ -667,7 +670,7 @@ static void test_stream_reports_oversize_and_bad_magic(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, 32), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, raw, 32, NULL), LP_OK);
   CHECK_INT(seen.count, 0);
   CHECK(seen.error_count > 0);
   CHECK_INT(seen.errors[0], LP_ERR_MAGIC);
@@ -688,7 +691,7 @@ static void test_stream_refuses_the_wrong_direction(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, len), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len, NULL), LP_OK);
   CHECK_INT(seen.count, 0);
   CHECK_INT(seen.error_count, 1);
   if (seen.error_count == 1) {
@@ -696,13 +699,101 @@ static void test_stream_refuses_the_wrong_direction(void)
   }
 }
 
+static void test_stream_never_loses_bytes(void)
+{
+  uint8_t a[64];
+  uint8_t b[64];
+  size_t len_a = 0;
+  size_t len_b = 0;
+  uint8_t chunk[128];
+  uint8_t stream_buf[32]; /* room for one frame and a half */
+  collector_t seen;
+  lp_stream_t parser;
+  size_t fed = 0;
+  size_t total = 0;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               a, sizeof a, &len_a), LP_OK);
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_END, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               b, sizeof b, &len_b), LP_OK);
+  memcpy(chunk, a, len_a);
+  memcpy(chunk + len_a, b, len_b);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+
+  /* the chunk does not fit in the buffer: the parser takes what it can and
+     the rest stays with us, so no byte of the stream is lost */
+  while (fed < len_a + len_b) {
+    size_t consumed = 0;
+    CHECK_STATUS(lp_stream_feed(&parser, chunk + fed, len_a + len_b - fed, &consumed), LP_OK);
+    CHECK(consumed <= len_a + len_b - fed);
+    if (consumed == 0u) {
+      break; /* the buffer is full and the parser is waiting for the room */
+    }
+    fed += consumed;
+    total += consumed;
+  }
+  CHECK_INT(total, len_a + len_b);
+  CHECK_INT(fed, len_a + len_b);
+  CHECK_INT(seen.count, 2);
+  if (seen.count == 2) {
+    CHECK_INT(seen.types[0], LP_T_JOB_START);
+    CHECK_INT(seen.types[1], LP_T_JOB_END);
+  }
+}
+
+static void test_stream_counts_the_places_in_the_stream(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  uint8_t garbage[19];
+  uint8_t whole[128];
+  uint8_t stream_buf[256];
+  collector_t seen;
+  lp_stream_t parser;
+  size_t i;
+
+  memset(garbage, 0x5a, sizeof garbage);
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  memcpy(whole, garbage, sizeof garbage);
+  memcpy(whole + sizeof garbage, raw, len);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+
+  /* the stream is fed in pieces: the places it reports must not depend on
+     the sizes of the feeds */
+  for (i = 0; i < sizeof whole; i += 7u) {
+    size_t chunk = (sizeof whole - i < 7u) ? sizeof whole - i : 7u;
+    CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk, NULL), LP_OK);
+  }
+  CHECK_INT(seen.count, 1);
+  if (seen.count == 1) {
+    CHECK_INT(seen.types[0], LP_T_JOB_START);
+    CHECK_INT(seen.offsets[0], sizeof garbage);
+  }
+  CHECK(seen.error_count > 0);
+  if (seen.error_count > 0) {
+    CHECK_INT(seen.error_offsets[0], 0);
+  }
+}
+
 static void test_stream_says_when_the_buffer_is_too_small(void)
 {
   uint8_t raw[64];
   size_t len = 0;
-  uint8_t stream_buf[8];
+  uint8_t stream_buf[16]; /* too small for the frame */
   collector_t seen;
   lp_stream_t parser;
+  size_t consumed = 0;
 
   CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
                                raw, sizeof raw, &len), LP_OK);
@@ -711,7 +802,10 @@ static void test_stream_says_when_the_buffer_is_too_small(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, len), LP_ERR_BUFFER);
+
+  /* the feed takes what fits and is not refused */
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len, &consumed), LP_OK);
+  CHECK_INT(consumed, sizeof stream_buf);
   CHECK_INT(seen.count, 0);
   CHECK(seen.error_count > 0);
   CHECK_INT(seen.errors[0], LP_ERR_BUFFER);
@@ -746,6 +840,8 @@ int main(void)
   test_stream_skips_a_damaged_frame();
   test_stream_reports_oversize_and_bad_magic();
   test_stream_refuses_the_wrong_direction();
+  test_stream_never_loses_bytes();
+  test_stream_counts_the_places_in_the_stream();
   test_stream_says_when_the_buffer_is_too_small();
   return lp_test_report("test_lpw1");
 }

@@ -844,6 +844,25 @@ static size_t find_magic(const uint8_t *buf, size_t avail)
   return avail;
 }
 
+/* Drop the bytes the parser has given away, so the buffer holds only what is
+ * still to be read.  The offset follows: it is the place of buf[0] in the
+ * stream. */
+static void stream_compact(lp_stream_t *stream)
+{
+  size_t rest;
+
+  if (stream->pos == 0u) {
+    return;
+  }
+  rest = stream->len - stream->pos;
+  if (rest > 0u) {
+    memmove(stream->buf, stream->buf + stream->pos, rest);
+  }
+  stream->offset += (uint64_t)stream->pos;
+  stream->len = rest;
+  stream->pos = 0;
+}
+
 static void stream_process(lp_stream_t *stream)
 {
   for (;;) {
@@ -920,15 +939,20 @@ static void stream_process(lp_stream_t *stream)
       frame.length = length;
       frame.payload = (length > 0u) ? body + LP_HEADER_SIZE : NULL;
       if (stream->on_frame != NULL) {
-        stream->on_frame(stream->user, &frame);
+        stream->on_frame(stream->user, &frame, stream->offset + (uint64_t)stream->pos);
       }
     }
     stream->pos += frame_len;
   }
 }
 
-lp_status_t lp_stream_feed(lp_stream_t *stream, const uint8_t *data, size_t len)
+lp_status_t lp_stream_feed(lp_stream_t *stream, const uint8_t *data, size_t len, size_t *consumed)
 {
+  size_t taken;
+
+  if (consumed != NULL) {
+    *consumed = 0;
+  }
   if (stream == NULL || stream->buf == NULL) {
     return LP_ERR_RANGE;
   }
@@ -936,24 +960,26 @@ lp_status_t lp_stream_feed(lp_stream_t *stream, const uint8_t *data, size_t len)
     return LP_ERR_RANGE;
   }
 
-  if (stream->pos > 0u) {
-    size_t rest = stream->len - stream->pos;
-    if (rest > 0u) {
-      memmove(stream->buf, stream->buf + stream->pos, rest);
-    }
-    stream->offset += (uint64_t)stream->pos;
-    stream->len = rest;
-    stream->pos = 0;
+  /* give the room back that the frames already read have taken */
+  stream_compact(stream);
+
+  /* take as many bytes as fit; the rest stays with the caller */
+  taken = len;
+  if (taken > stream->cap - stream->len) {
+    taken = stream->cap - stream->len;
   }
-  if (len > stream->cap - stream->len) {
-    stream_report(stream, LP_ERR_BUFFER, stream->offset);
-    return LP_ERR_BUFFER;
-  }
-  if (len > 0u) {
-    memcpy(stream->buf + stream->len, data, len);
-    stream->len += len;
+  if (taken > 0u) {
+    memcpy(stream->buf + stream->len, data, taken);
+    stream->len += taken;
   }
 
   stream_process(stream);
+
+  /* the frames that were read leave room for the next feed */
+  stream_compact(stream);
+
+  if (consumed != NULL) {
+    *consumed = taken;
+  }
   return LP_OK;
 }

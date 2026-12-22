@@ -92,9 +92,10 @@ static void print_frame(const lp_frame_t *frame)
   printf("\n");
 }
 
-static void print_stream_frame(void *user, const lp_frame_t *frame)
+static void print_stream_frame(void *user, const lp_frame_t *frame, uint64_t offset)
 {
   (void)user;
+  printf("at %llu ", (unsigned long long)offset);
   print_frame(frame);
 }
 
@@ -113,7 +114,7 @@ static void print_stream(const uint8_t *bytes, size_t len)
   lp_stream_init(&parser, buffer, sizeof buffer, LP_DIR_ANY);
   parser.on_frame = print_stream_frame;
   parser.on_error = print_stream_error;
-  lp_stream_feed(&parser, bytes, len);
+  lp_stream_feed(&parser, bytes, len, NULL);
 }
 
 int main(int argc, char **argv)

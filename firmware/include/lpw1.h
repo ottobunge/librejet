@@ -310,10 +310,13 @@ int lp_body_fields(uint8_t type, const uint8_t *payload, size_t payload_len,
 /* ---- streaming parser ---------------------------------------------------- */
 
 /* Called for every complete frame.  The frame points into the parser's
- * buffer and is valid until the next lp_stream_feed(). */
-typedef void (*lp_frame_cb)(void *user, const lp_frame_t *frame);
+ * buffer and is valid until the next lp_stream_feed().  The offset is the
+ * place of the frame in the stream, counted from the first byte the parser
+ * was fed. */
+typedef void (*lp_frame_cb)(void *user, const lp_frame_t *frame, uint64_t offset);
 /* Called for every damaged byte sequence the parser skips.  The offset is the
- * place of the damage in the stream, counted from the first byte. */
+ * place of the damage in the stream, counted from the first byte, whatever
+ * the sizes of the feeds. */
 typedef void (*lp_error_cb)(void *user, lp_status_t status, uint64_t offset);
 
 typedef struct {
@@ -321,7 +324,7 @@ typedef struct {
   size_t         cap;      /* its size */
   size_t         len;      /* bytes held in it */
   size_t         pos;      /* bytes already given away */
-  uint64_t       offset;   /* bytes taken from the stream so far */
+  uint64_t       offset;   /* the place of buf[0] in the stream */
   lp_direction_t dir;
   lp_frame_cb    on_frame;
   lp_error_cb    on_error;
@@ -329,14 +332,29 @@ typedef struct {
 } lp_stream_t;
 
 /* Prepare a parser over a buffer of `cap` bytes.  The buffer must be able to
- * hold the largest frame the peer may send, header and checksum included. */
+ * hold the largest frame the peer may send, header and checksum included;
+ * a frame that will never fit is refused (see below). */
 void lp_stream_init(lp_stream_t *stream, uint8_t *buf, size_t cap, lp_direction_t dir);
 
-/* Take more bytes from the stream.  Every frame that is complete now is
- * handed to the callback; a frame that is still incomplete waits for the next
- * call.  Damaged input is reported and skipped, so a transport glitch never
- * wedges the reader. */
-lp_status_t lp_stream_feed(lp_stream_t *stream, const uint8_t *data, size_t len);
+/* Take more bytes from the stream.
+ *
+ * The parser copies as many of the bytes as fit in its buffer, tells the
+ * caller how many it took through `consumed` (which may be NULL) and reads
+ * what it holds: every frame that is complete now is handed to the frame
+ * callback, a frame that is still incomplete waits for the next call, and
+ * damaged input is reported and skipped, so a transport glitch never wedges
+ * the reader.
+ *
+ * A feed is never refused and never loses bytes: what does not fit stays
+ * with the caller, who feeds it again later.  The bytes of the stream are
+ * counted from the first one, whatever the sizes of the feeds, so the offset
+ * of a frame or of a piece of damage is a place in the stream.
+ *
+ * The return value is LP_OK, or LP_ERR_RANGE when the arguments are wrong.
+ * LP_ERR_BUFFER is not returned here: it is the status of the report the
+ * parser makes for a frame that can never fit in its buffer.
+ */
+lp_status_t lp_stream_feed(lp_stream_t *stream, const uint8_t *data, size_t len, size_t *consumed);
 
 /* Bytes still held, waiting for the rest of a frame. */
 size_t lp_stream_buffered(const lp_stream_t *stream);
