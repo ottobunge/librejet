@@ -1,0 +1,20 @@
+{
+ "title": "2020 inside corner bracket",
+ "part_number": "LJ-ME-CORNER-BRACKET-01",
+ "notes": [
+  "A printed inside corner bracket: it joins a 2020 member that lies flat to an upright standing on it, one M5 screw into each. Sixteen close the frame: at every corner, top and bottom, one on the member that runs along X and one on the member that runs along Y.",
+  "Frame: the origin is on the flat member's top face, where the upright's centre line meets the upright's face. The upright stands at negative Y and the flat member continues at positive Y. The vertical leaf (y 0..thickness) stands against the upright's face for 20 mm up; the horizontal leaf (z 0..thickness) lies on the flat member for 20 mm along Y; both are 20 wide in X, the extrusion's size.",
+  "One shape serves every corner. At a bottom corner the leaf lies on the lower member; at the top corner the same bracket turned half over about its own Y axis hangs under the upper member, its origin on that member's underside. A V-slot's slot is the middle line of its face, so each screw sits 10 mm in from the leaf's edge: one through the vertical leaf at half its height into the upright's side slot, one through the horizontal leaf at 10 mm from the upright into the flat member's top slot. The holes are M5 clearance; the T-nuts and screws are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OS", "expression": "${standards.extrusion-2020.outer_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${frame.corner_bracket_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HOLE", "expression": "5.5 mm", "comment": "M5 clearance hole, ISO 273 medium series"}},
+  {"command": "solid.box", "params": {"length": "OS", "width": "T", "height": "OS", "corner": ["-OS / 2", "0 mm", "0 mm"], "body_name": "bracket"}},
+  {"command": "solid.box", "params": {"length": "OS", "width": "OS", "height": "T", "corner": ["-OS / 2", "0 mm", "0 mm"], "operation": "join", "targets": ["bracket"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "axis": "Y", "base": ["0 mm", "-1 mm", "OS / 2"], "operation": "cut", "targets": ["bracket"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "base": ["0 mm", "OS / 2", "-1 mm"], "operation": "cut", "targets": ["bracket"]}},
+  {"command": "appearance.assign", "params": {"bodies": ["bracket"], "color": "#d9d9d9"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

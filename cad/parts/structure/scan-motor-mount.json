@@ -1,0 +1,36 @@
+{
+ "title": "Scan motor mount",
+ "part_number": "LJ-ME-SCAN-MOTOR-MOUNT-01",
+ "notes": [
+  "A printed angle that carries the scan motor at one end of the gantry's beam: a leaf screwed to the beam's end face and a plate lying under the beam that the motor hangs from, its face against the plate and its shaft up through it.",
+  "Frame: the origin is the centre of the beam's end face on the beam's bottom plane. The beam runs on at positive X; +Y is the side the belt runs on, away from the carriage's rail; Z is up.",
+  "The plate lies mount_drop_mm under the beam's bottom face, where the profile sets no drop, and stops short of the rail's end. Two M5 screws through the leaf, into T-nuts slid into the beam's end slots at half the slot's depth from its top and bottom faces, hold the mount; its plate reaches outboard to where the motor's centre line is, the belt's centre line. The motor's pilot boss sits in a clearance hole, the shaft passes up through it and the pulley goes on the shaft over the plate, hub first. Four M3 screws come down through the plate from above into the tapped holes of the motor's face plate: the belt's centre line stands far enough outboard of the beam for its inboard pair to clear the beam's side face. The drop, the plate's thickness and the motor's place on it are the gantry's figures in the profile; the T-nuts and screws are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OS", "expression": "${standards.extrusion-2020.outer_mm[0]} mm"}},
+  {"command": "parameters.add", "params": {"name": "SD", "expression": "${standards.extrusion-2020.slot_depth_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${kinematics.axes.x.gantry.mount_plate_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "DROP", "expression": "${kinematics.axes.x.gantry.mount_drop_mm} mm + T"}},
+  {"command": "parameters.add", "params": {"name": "F", "expression": "${standards.nema17.frame_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "FP", "expression": "${standards.nema17.faceplate_hole_pattern_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "P", "expression": "${standards.nema17.pilot_diameter} mm"}},
+  {"command": "parameters.add", "params": {"name": "XM", "expression": "${kinematics.axes.x.gantry.motor_pulley_from_end_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "YP", "expression": "${kinematics.axes.x.gantry.belt_line_from_rail_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "EDGE", "expression": "5 mm", "comment": "plate beyond the motor's outline"}},
+  {"command": "parameters.add", "params": {"name": "HOLE", "expression": "5.5 mm", "comment": "M5 clearance hole, ISO 273 medium series"}},
+  {"command": "parameters.add", "params": {"name": "PILOT", "expression": "0.4 mm", "comment": "clearance round the motor's pilot boss"}},
+  {"command": "parameters.add", "params": {"name": "SCREW", "expression": "3.4 mm", "comment": "M3 clearance hole, ISO 273 medium series, for the screws into the motor's tapped face plate"}},
+  {"command": "solid.box", "params": {"length": "T", "width": "YP + F / 2 + EDGE + OS / 2", "height": "OS + DROP", "corner": ["-T", "-OS / 2", "-DROP"], "body_name": "mount"}},
+  {"command": "solid.box", "params": {"length": "XM + F / 2 + EDGE + T", "width": "YP + F / 2 + EDGE", "height": "T", "corner": ["-T", "0 mm", "-DROP"], "operation": "join", "targets": ["mount"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "P + PILOT", "height": "T + 2 mm", "base": ["XM", "YP", "-DROP - 1 mm"], "operation": "cut", "targets": ["mount"]}},
+  {"repeat": {"count": 2, "var": "b", "commands": [
+   {"repeat": {"count": 2, "var": "s", "commands": [
+    {"command": "solid.cylinder", "params": {"diameter": "SCREW", "height": "T + 2 mm", "base": ["XM + (${b} - 0.5) * FP", "YP + (${s} - 0.5) * FP", "-DROP - 1 mm"], "operation": "cut", "targets": ["mount"]}}
+   ]}}
+  ]}},
+  {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "axis": "X", "base": ["-T - 1 mm", "0 mm", "SD / 2"], "operation": "cut", "targets": ["mount"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "HOLE", "height": "T + 2 mm", "axis": "X", "base": ["-T - 1 mm", "0 mm", "OS - SD / 2"], "operation": "cut", "targets": ["mount"]}},
+  {"command": "appearance.assign", "params": {"bodies": ["mount"], "color": "#d9d9d9"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "title": "GT2 idler pulley, 20 teeth, 3 mm bore",
+ "notes": [
+  "The plain-bearing idler the GT2 standard names: the same toothed section and flanges as the motor pulley, with no hub, on a 3 mm axle. Every figure comes from the GT2 standard in the profile.",
+  "Frame: the origin is the centre of the toothed section, where the middle of the belt runs; Z is the axis.",
+  "As on the motor pulley, two figures are not in the standard and are written here: the toothed section is the belt's width plus 1 mm and each flange is 1 mm thick. The bore is 0.1 mm over the axle so the idler never counts as touching it. The teeth are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OD", "expression": "${standards.gt2-6mm.pulley_outside_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "FD", "expression": "${standards.gt2-6mm.pulley_flange_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BORE", "expression": "${standards.gt2-6mm.idler_bore_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BW", "expression": "${standards.gt2-6mm.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "TW", "expression": "BW + 1 mm", "comment": "toothed section width: the belt's and 1 mm more"}},
+  {"command": "parameters.add", "params": {"name": "FT", "expression": "1 mm", "comment": "flange thickness"}},
+  {"command": "parameters.add", "params": {"name": "RUN", "expression": "0.1 mm", "comment": "bore over the axle, a running fit"}},
+  {"command": "solid.cylinder", "params": {"diameter": "OD", "height": "TW", "base": ["0 mm", "0 mm", "-TW / 2"], "body_name": "idler"}},
+  {"command": "solid.cylinder", "params": {"diameter": "FD", "height": "FT", "base": ["0 mm", "0 mm", "-TW / 2 - FT"], "operation": "join", "targets": ["idler"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "FD", "height": "FT", "base": ["0 mm", "0 mm", "TW / 2"], "operation": "join", "targets": ["idler"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "BORE + RUN", "height": "TW + 2 * FT + 2 mm", "base": ["0 mm", "0 mm", "-TW / 2 - FT - 1 mm"], "operation": "cut", "targets": ["idler"]}},
+  {"command": "appearance.assign", "params": {"bodies": ["idler"], "color": "#c9a227"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}

@@ -4,6 +4,7 @@
 belt: GT2
 pitch_mm: 2
 width_mm: 6
+belt_thickness_mm: 1.38               # over the teeth, an assumption: makers' sheets give 1.38 for 2 mm GT; confirm on the belt
 pulley_teeth: 20
 pulley_pitch_diameter_mm: 12.732     # derived: 20 x 2 mm / pi
 pulley_outside_diameter_mm: 12.224   # 0.508 mm under the pitch diameter

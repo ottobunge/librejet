@@ -1,0 +1,26 @@
+{
+ "title": "GT2 pulley, 20 teeth, 5 mm bore",
+ "notes": [
+  "The toothed pulley on the scan motor's shaft, as an envelope: a toothed cylinder between two flanges and a hub behind it, with the bore through. Every figure comes from the GT2 standard in the profile.",
+  "Frame: the origin is the centre of the toothed section, where the middle of the belt runs; Z is the axis and the hub is at positive Z. On the scan motor the pulley goes on hub first, so the teeth are at the far end of the shaft and the belt is clear of the motor.",
+  "Two figures are not in the standard and are written here: the toothed section is the belt's width plus 1 mm, and each flange is 1 mm thick, which is how the CAD kernel's own pulley generator sizes a GT2 pulley. The hub is taken as wide as the toothed section, the most a pulley of this length could have, and the bore 0.1 mm over the shaft so a pulley never counts as touching it. The teeth themselves are not modelled: the toothed section is a cylinder at the outside diameter."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "OD", "expression": "${standards.gt2-6mm.pulley_outside_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "FD", "expression": "${standards.gt2-6mm.pulley_flange_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "LEN", "expression": "${standards.gt2-6mm.pulley_length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BORE", "expression": "${standards.gt2-6mm.pulley_bore_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BW", "expression": "${standards.gt2-6mm.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "TW", "expression": "BW + 1 mm", "comment": "toothed section width: the belt's and 1 mm more"}},
+  {"command": "parameters.add", "params": {"name": "FT", "expression": "1 mm", "comment": "flange thickness"}},
+  {"command": "parameters.add", "params": {"name": "HUB", "expression": "LEN - TW - 2 * FT"}},
+  {"command": "parameters.add", "params": {"name": "RUN", "expression": "0.1 mm", "comment": "bore over the shaft, a running fit"}},
+  {"command": "solid.cylinder", "params": {"diameter": "OD", "height": "TW", "base": ["0 mm", "0 mm", "-TW / 2"], "body_name": "pulley"}},
+  {"command": "solid.cylinder", "params": {"diameter": "FD", "height": "FT", "base": ["0 mm", "0 mm", "-TW / 2 - FT"], "operation": "join", "targets": ["pulley"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "FD", "height": "FT", "base": ["0 mm", "0 mm", "TW / 2"], "operation": "join", "targets": ["pulley"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "OD", "height": "HUB", "base": ["0 mm", "0 mm", "TW / 2 + FT"], "operation": "join", "targets": ["pulley"]}},
+  {"command": "solid.cylinder", "params": {"diameter": "BORE + RUN", "height": "LEN + 2 mm", "base": ["0 mm", "0 mm", "-TW / 2 - FT - 1 mm"], "operation": "cut", "targets": ["pulley"]}},
+  {"command": "appearance.assign", "params": {"bodies": ["pulley"], "color": "#c9a227"}},
+  {"command": "parameters.list", "params": {}}
+ ]
+}
