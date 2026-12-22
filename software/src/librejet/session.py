@@ -286,6 +286,11 @@ class Session:
                     deadline = time.monotonic() + self.timeout
                     while self._outstanding >= lpw1.WINDOW_SWATHS:
                         self._next_frame(deadline, what="DATA_ACK")
+            if frame.type == lpw1.T_COMMIT:
+                # Only a state the printer sends after the COMMIT answers the
+                # COMMIT.  A state from before is not the answer, so it is
+                # forgotten here.
+                self.last_state = None
             self._send(frame.raw)
             self.frames_sent += 1
             if frame.type == lpw1.T_SWATH:
@@ -320,12 +325,15 @@ class Session:
                 )
 
     def _await_idle(self) -> None:
-        """Wait for the printer to say that it is idle again."""
+        """Wait for the printer to say that it is idle again.
+
+        The state the printer sends after the COMMIT may already be in hand:
+        the host takes what the printer sends while it is sending the job, so
+        the answer to the COMMIT can arrive before the host waits for it.  A
+        state that is already there ends the wait.
+        """
         deadline = time.monotonic() + self.timeout
         while True:
-            frame = self._next_frame(deadline, what="STATE")
-            if frame.type != lpw1.T_STATE:
-                continue
             state = self.last_state or {}
             if state.get("state") == lpw1.S_IDLE:
                 return
@@ -333,6 +341,9 @@ class Session:
                 raise SessionError("the printer is in the error state", frame="STATE")
             if state.get("state") == lpw1.S_OFFLINE:
                 raise SessionError("the printer went offline", frame="STATE")
+            frame = self._next_frame(deadline, what="STATE")
+            if frame.type != lpw1.T_STATE:
+                continue
 
     # -- the link ------------------------------------------------------------
 

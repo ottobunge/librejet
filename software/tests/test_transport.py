@@ -89,6 +89,21 @@ def test_the_serial_link_refuses_a_device_that_is_not_there():
         SerialLink("/dev/no-such-printer")
 
 
+def test_the_serial_link_gives_up_when_the_printer_does_not_read():
+    """A printer that stops reading cannot hold the host for ever."""
+    master, slave = os.openpty()
+    try:
+        link = SerialLink(os.ttyname(slave), timeout=0.2)
+        try:
+            with pytest.raises(LinkError):
+                link.send(b"x" * (1 << 20))
+        finally:
+            link.close()
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
 def test_the_process_link_carries_bytes_in_both_directions():
     """The link is the standard input and output of a program."""
     program = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.readline())"

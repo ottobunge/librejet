@@ -181,6 +181,7 @@ The head spacing of the CMYK profile is an assumption today: the `spacing_mm`
 entry of `profiles/librejet-a4-cmyk.yaml` is 0 and says so.  Until the CAD
 build has fixed the real pitch and the firmware has set the offset, the
 registration is what the operator measures and tells the host.
+
 ## Sending a job: the transport, the session and the queue
 
 The `print` command above writes the job to a file.  Three more commands put
@@ -221,6 +222,10 @@ line discipline and leaves the speed alone.
 
 `ProcessLink` runs a program and speaks to it over its standard input and
 standard output.  `MemoryLink` is two in-memory byte buffers, for the tests.
+
+No link waits for ever.  A device or a program that does not take the bytes
+within `--timeout` gives up with an error, so a printer that stops reading
+cannot hold the host for ever.
 
 ### The session
 

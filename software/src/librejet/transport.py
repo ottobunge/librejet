@@ -129,7 +129,11 @@ class SerialLink(_Closable):
             try:
                 written = os.write(self._fd, view)
             except BlockingIOError:
-                select.select([], [self._fd], [], self.timeout)
+                _, ready, _ = select.select([], [self._fd], [], self.timeout)
+                if not ready:
+                    raise LinkError(
+                        f"{self.device}: the device took no bytes for {self.timeout:.1f} s"
+                    )
                 continue
             except OSError as error:
                 raise LinkError(f"{self.device}: {error}") from error

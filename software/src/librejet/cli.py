@@ -181,14 +181,17 @@ def open_link(args: argparse.Namespace) -> Link:
     """The link the printer is reached over.
 
     A `--port` names a serial device, a `--program` names the program that
-    speaks the protocol, which is the firmware simulator.
+    speaks the protocol, which is the firmware simulator.  The link waits for
+    the printer as long as `--timeout` says, so that a printer that stops
+    reading cannot hold the host for ever.
     """
+    timeout = getattr(args, "timeout", 1.0)
     if getattr(args, "program", None):
-        return ProcessLink(args.program)
+        return ProcessLink(args.program, timeout=timeout)
     port = getattr(args, "port", None)
     if not port:
         raise LinkError("a --port or a --program is needed to reach the printer")
-    return SerialLink(port)
+    return SerialLink(port, timeout=timeout)
 
 
 def _close(link: Link) -> None:

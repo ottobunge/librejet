@@ -343,6 +343,49 @@ def test_the_progress_and_the_state_of_the_printer_are_kept():
     assert result.printer_state["state"] == lpw1.S_IDLE
 
 
+def test_the_state_the_printer_already_sent_ends_the_wait():
+    """The answer to the COMMIT may be waiting before the host asks for it.
+
+    The host takes what the printer sends while it sends the job, so the
+    state that answers the COMMIT can arrive before the host waits for it.
+    The job is printed then, and the host must not wait for a second answer.
+    """
+
+    class Eager(MemoryLink):
+        """A link whose printer answers at once, inside the send."""
+
+        def send(self, data: bytes) -> None:
+            super().send(data)
+            if data == lpw1.encode(lpw1.T_HELLO):
+                self.deliver(
+                    lpw1.encode(
+                        lpw1.T_HELLO,
+                        lpw1.encode_hello(fakeprinter.default_capabilities()),
+                    )
+                )
+            if data == lpw1.encode(lpw1.T_COMMIT, lpw1.encode_body(lpw1.T_COMMIT, job_id=1)):
+                self.deliver(
+                    lpw1.encode(
+                        lpw1.T_STATE,
+                        lpw1.encode_body(
+                            lpw1.T_STATE,
+                            state=lpw1.S_IDLE,
+                            tray=1,
+                            committed=1,
+                            job_id=1,
+                            pages_completed=1,
+                        ),
+                    )
+                )
+
+    link = Eager()
+    session = Session(link, timeout=2.0)
+    result = session.run(fakeprinter.a_job(rows=8, swaths=2))
+    assert result.state == "done"
+    assert result.printer_state is not None
+    assert result.printer_state["state"] == lpw1.S_IDLE
+
+
 # -- the command line --------------------------------------------------------
 
 
