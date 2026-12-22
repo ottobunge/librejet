@@ -14,7 +14,13 @@ a built machine.  Nothing is proven yet: no part has been printed.
 | HP45 head data (geometry, contacts, nozzles, connector) | written, derived from the vendor's files, not checked against a cartridge |
 | Carriage and HP45 connector board | designed |
 | LPW-1 reference encoder and decoder | written, with golden vectors |
-| Everything below | not started |
+| Protocol document (`docs/PROTOCOL.md`) | written, with a test that keeps it true to the reference codec |
+| Host software: page raster to LPW-1 job, mono and CMYK | written |
+| Host software: transport, print session and queue | in review (PR #6) |
+| Host software: pages from PDF and PostScript, colour separation, registration | in review (PR #5) |
+| Firmware: the firmware skeleton and LPW-1 in C | in review (PR #2) |
+| Rules the host and the firmware share (`docs/DECISIONS.md`) | D1 to D3 decided; the firmware side is not written |
+| Everything else | not started |
 
 ## Milestones
 

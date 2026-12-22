@@ -22,7 +22,15 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install pytest pyyaml
+      - name: Ghostscript, for the page raster tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ghostscript
       - name: Protocol and tools unit tests
         run: python -m pytest protocol/tests tools/tests -q
       - name: Host software tests, when the directory exists
-        run: '[ -d software/tests ] && python -m pytest software/tests -q || true'
+        run: 'if [ -d software/tests ]; then python -m pytest software/tests -q; fi'
+      - name: Firmware host build and tests, when the firmware exists
+        run: >-
+          if [ -f firmware/CMakeLists.txt ]; then
+          cmake -S firmware -B build/fw-host -DCMAKE_BUILD_TYPE=Debug -DLP_PLATFORM=host &&
+          cmake --build build/fw-host &&
+          ctest --test-dir build/fw-host --output-on-failure; fi
