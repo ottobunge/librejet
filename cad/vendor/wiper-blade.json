@@ -1,0 +1,23 @@
+{
+ "title": "Wiper blades, polyurethane sheet cut to the width of one nozzle plate",
+ "notes": [
+  "The strips the wiper carrier drags across the nozzle plates: one blade for each head, standing on that head's centre line and as wide as one nozzle plate less 0.4 mm at each side. No supplier is chosen, so their section and their width are the wiper blade standard's. One strip across the whole row would run over most of the feet: the feet stand from 8.9 to 9.4 mm from a head's centre line and are 0.1 mm below the plate's underside, the level the blade's edge comes down to, so the strip would cut 0.1 mm into them. A blade 17.2 mm wide clears its own head's feet by 0.3 and ends 6.4 short of the next head's.",
+  "It is in the frame of the outer head, with the carriage parked: the origin is at the middle of the bottom edge of the first head's blade on its front face, x through its thickness, y toward the next head, z up its height, and each further head's blade stands one head pitch further along y. The carrier's spine holds the lower 2.4 mm, so 0.6 mm stands proud when the carrier is lowered, and that edge is what touches the plate."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "BLADE_W", "expression": "${standards.wiper-blade.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "T", "expression": "${standards.wiper-blade.thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HGT", "expression": "${standards.wiper-blade.height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "W", "expression": "${standards.hp45.envelope.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CLEAR", "expression": "${carriage.cheek_clearance_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "GAP", "expression": "${carriage.spring_gap_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "WALL", "expression": "${carriage.wall_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "N", "expression": "${heads.count}", "unit": "none"}},
+  {"command": "parameters.add", "params": {"name": "PITCH", "expression": "W + 2 * CLEAR + GAP + WALL"}},
+
+  {"repeat": {"count": "${heads.count}", "var": "k", "commands": [
+   {"command": "solid.box", "params": {"length": "T", "width": "BLADE_W", "height": "HGT", "corner": ["0 mm", "${k} * PITCH - BLADE_W / 2", "0 mm"], "body_name": "wiper_blade_${k}"}},
+   {"command": "appearance.assign", "params": {"bodies": ["wiper_blade_${k}"], "color": "#c06020"}}
+  ]}}
+ ]
+}

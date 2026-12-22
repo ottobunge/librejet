@@ -1,0 +1,11 @@
+# Elastomer seal of the docking caps: a strip of closed-cell foam tape with an adhesive back,
+# cut to length and stuck on a cap's rim as a ring around the nozzle plate. It keeps the plate
+# shut off from the air while the head is parked, so the nozzles do not dry out.
+#
+# No supplier is chosen yet, so the section is an assumption: a tape 1.0 mm wide and 1.5 mm
+# thick free that closes to two thirds of that when the nozzle plate is pressed on it.
+width_mm: 1.0
+thickness_mm: 1.5
+closed_thickness_mm: 1.0     # between a cap's rim and the nozzle plate, with the cap raised
+material: closed-cell EPDM foam tape, self-adhesive
+confidence: assumption

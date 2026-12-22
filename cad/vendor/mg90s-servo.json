@@ -1,0 +1,45 @@
+{
+ "title": "TowerPro MG90S mini servo, envelope",
+ "notes": [
+  "The bought actuator of the service station's lifting carrier. No maker model is published, so this envelope is built from the figures of the MG90S standard: the case, the two mounting ears and the output boss, with the single arm horn that ships with the servo on the spline.",
+  "It is in its own frame: the origin is on the output shaft's axis at the case's bottom face, z runs up that axis, and x runs along the case toward the end the shaft is nearest. The horn's arm points along +y, which is the direction it takes in the service station when the carrier is capped; its place on the spline is free, so the envelope takes it there.",
+  "The spline is left out: it is covered by the horn's hub. The case's rounded corners and the lead are not modelled."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "CASE_L", "expression": "${standards.mg90s.case.length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CASE_W", "expression": "${standards.mg90s.case.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CASE_H", "expression": "${standards.mg90s.case.height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SHF", "expression": "${standards.mg90s.shaft.offset_from_centre_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "ESPAN", "expression": "${standards.mg90s.ears.span_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "EUND", "expression": "${standards.mg90s.ears.underside_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "ET", "expression": "${standards.mg90s.ear_detail.thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "EP", "expression": "${standards.mg90s.ear_detail.hole_pitch_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "ED", "expression": "${standards.mg90s.ear_detail.hole_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BOSS_D", "expression": "${standards.mg90s.output.boss_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BOSS_H", "expression": "${standards.mg90s.output.boss_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HUB_D", "expression": "${standards.mg90s.horn.hub_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "HUB_H", "expression": "${standards.mg90s.horn.hub_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "ARM_L", "expression": "${standards.mg90s.horn.arm_length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "ARM_W", "expression": "${standards.mg90s.horn.arm_width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "ARM_T", "expression": "${standards.mg90s.horn.arm_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PIN_D", "expression": "${standards.mg90s.horn.pin_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PIN_H", "expression": "${standards.mg90s.horn.pin_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SCW_D", "expression": "${standards.mg90s.horn.screw_head_diameter_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SCW_H", "expression": "${standards.mg90s.horn.screw_head_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "EAR_L", "expression": "${standards.mg90s.ear_length.along_case_mm} mm"}},
+
+  {"command": "solid.box", "params": {"length": "CASE_L", "width": "CASE_W", "height": "CASE_H", "corner": ["-CASE_L / 2 - SHF", "-CASE_W / 2", "0 mm"], "body_name": "mg90s_case"}},
+  {"command": "solid.box", "params": {"length": "EAR_L", "width": "ESPAN", "height": "ET", "corner": ["CASE_L / 2 - SHF - EAR_L", "-ESPAN / 2", "EUND"], "operation": "join", "targets": ["mg90s_case"]}},
+  {"command": "solid.cylinder", "params": {"axis": "Z", "diameter": "ED", "height": "ET + 2 mm", "base": ["0 mm", "EP / 2", "EUND - 1 mm"], "operation": "cut", "targets": ["mg90s_case"]}},
+  {"command": "solid.cylinder", "params": {"axis": "Z", "diameter": "ED", "height": "ET + 2 mm", "base": ["0 mm", "-EP / 2", "EUND - 1 mm"], "operation": "cut", "targets": ["mg90s_case"]}},
+  {"command": "solid.cylinder", "params": {"axis": "Z", "diameter": "BOSS_D", "height": "BOSS_H", "base": ["0 mm", "0 mm", "CASE_H"], "operation": "join", "targets": ["mg90s_case"]}},
+
+  {"command": "solid.cylinder", "params": {"axis": "Z", "diameter": "HUB_D", "height": "HUB_H", "base": ["0 mm", "0 mm", "CASE_H + BOSS_H"], "body_name": "mg90s_horn"}},
+  {"command": "solid.box", "params": {"length": "ARM_W", "width": "ARM_L + HUB_D / 2", "height": "ARM_T", "corner": ["-ARM_W / 2", "0 mm", "CASE_H + BOSS_H"], "operation": "join", "targets": ["mg90s_horn"]}},
+  {"command": "solid.cylinder", "params": {"axis": "Z", "diameter": "PIN_D", "height": "PIN_H", "base": ["0 mm", "ARM_L", "CASE_H + BOSS_H + ARM_T"], "operation": "join", "targets": ["mg90s_horn"]}},
+  {"command": "solid.cylinder", "params": {"axis": "Z", "diameter": "SCW_D", "height": "SCW_H", "base": ["0 mm", "0 mm", "CASE_H + BOSS_H + HUB_H"], "operation": "join", "targets": ["mg90s_horn"]}},
+
+  {"command": "appearance.assign", "params": {"bodies": ["mg90s_case"], "color": "#2244aa"}},
+  {"command": "appearance.assign", "params": {"bodies": ["mg90s_horn"], "color": "#dddddd"}}
+ ]
+}

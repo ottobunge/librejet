@@ -1,0 +1,18 @@
+{
+ "title": "Seal ring of a docking cap, elastomer foam tape",
+ "notes": [
+  "A strip of closed-cell foam tape stuck on a docking cap's rim as a ring around the nozzle plate. No supplier is chosen, so the section is the seal strip standard's, and the ring keeps clear of the nozzles: its centre line runs outside the nozzle column, across the cartridge, and its ends stand outside the two nozzle rows along the scan axis, on the assumption that the rows, which are 4.1 mm apart, are centred on the plate.",
+  "It is shown closed, as it is with the nozzle plate pressed on it, in the frame of the head: the origin is the middle of the nozzle plate's outline, x along the scan axis, y across it, z up from the cap's rim."
+ ],
+ "commands": [
+  {"command": "parameters.add", "params": {"name": "L", "expression": "${service.seal_length_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "WD", "expression": "${service.seal_width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SW", "expression": "${standards.seal-strip.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "TH", "expression": "${standards.seal-strip.closed_thickness_mm} mm"}},
+
+  {"command": "solid.box", "params": {"length": "L + SW", "width": "WD + SW", "height": "TH", "corner": ["-(L + SW) / 2", "-(WD + SW) / 2", "0 mm"], "body_name": "seal_ring"}},
+  {"command": "solid.box", "params": {"length": "L - SW", "width": "WD - SW", "height": "TH + 2 mm", "corner": ["-(L - SW) / 2", "-(WD - SW) / 2", "-1 mm"], "operation": "cut", "targets": ["seal_ring"]}},
+
+  {"command": "appearance.assign", "params": {"bodies": ["seal_ring"], "color": "#303030"}}
+ ]
+}

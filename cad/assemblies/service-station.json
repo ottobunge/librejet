@@ -1,0 +1,99 @@
+{
+ "title": "Service station assembly",
+ "part_number": "LJ-ME-SERVICE-ASM-01",
+ "notes": [
+  "The service station with the carriage assembly docked against it: the station body, the lifting carrier with one docking cap, one seal ring, one spit tray and one wiper blade per head of the profile, the MG90S that lifts the carrier, and the carriage with its cartridges parked over the caps.",
+  "The station body is drawn in the frame of the outer head, with the carriage parked, so it is inserted where it is. The carrier, the caps, the seal rings and the trays are drawn about the middle of that head's nozzle plate, so each of them is moved out to it. The blades are drawn the same way, one per head at that head's place along the row, so the set is only moved out to the first head's. The carriage is built with each head's nozzle plate at the same place along x as the outer head's docked one, about the middle of its row of heads, so it is only moved along y, until its first head lies over the outer head. Nothing is turned: the station's frame has x along the scan axis from the platen toward the rest of the station, as the carriage's has.",
+  "The carrier is drawn capped: raised 1 mm, each seal ring on its nozzle plate. The blades sit in the spine's slot, their wiping faces toward the platen, held by the grub screws. The servo hangs under the station's plate with its horn's pin under the carrier's tab, 0.05 short of touching it. What the carrier rides on, the caps, the seal rings and the blades, is moved down by the DROP parameter, and the docked carriage along x by the DX parameter; both are 0 as drawn, and the same moves pose the assembly for the checks below.",
+  "The build fails if the station and the docked carriage share volume, if the carrier and the station body do, if a cap, its seal, a tray or a blade shares volume with anything, or if the servo touches the carrier, in every pose it looks at. It looks at the assembly as drawn; then with the carrier let down by its lift and the servo's horn swung away, as it is when the station wipes, at the dock and all along the wipe: the carriage is brought toward the platen until the nozzle plates' front edges reach the blades, looked at every 2.5 mm from 15 to 30 mm, and once more as their rear edges leave them (14.9 to 33.5 mm from the dock, where every blade stands under its head's plate, whose underside is level with the blades' edges and whose feet beside it reach 0.1 below them); every look takes in every head, because the row moves as one; and as drawn again, after the horn is swung back and the parameters are returned to 0, so that what is saved and drawn is what was inspected first. The one pair it allows is the cartridge's own: its nozzle assembly is inside the envelope of its body, which the carriage assembly allows for the same reason.",
+  "The cut-servo view is looked at from inboard of its cut, 130 degrees round from +x toward +y and 30 degrees above, from 61.5 mm. Its camera is set to what the cut keeps, which is the same in both profiles, so that it fills 90 per cent of the frame in each direction."
+ ],
+ "interference_allowed": [["hp45_body", "hp45_nozzle_assembly"]],
+ "see_through": ["carriage_docked"],
+ "views": [
+  {"name": "cut-along", "section": "y=0"},
+  {"name": "cut-across", "section": "x={CAP_X}"},
+  {"name": "cut-servo", "section": "y=-{SOFF}", "camera": {"target": [9.8943, -39.9949, -18.9375], "yaw": -3.839724, "pitch": 0.523599, "distance": 61.4565}}
+ ],
+ "commands": [
+  {"command": "component.create", "params": {"name": "service_station_asm", "activate": true}},
+  {"command": "parameters.add", "params": {"name": "W", "expression": "${standards.hp45.envelope.width_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "W_CLEAR", "expression": "${carriage.cheek_clearance_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "GAP", "expression": "${carriage.spring_gap_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "WALL", "expression": "${carriage.wall_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "N", "expression": "${heads.count}", "unit": "none"}},
+  {"command": "parameters.add", "params": {"name": "PITCH", "expression": "W + 2 * W_CLEAR + GAP + WALL"}},
+  {"command": "parameters.add", "params": {"name": "LAST", "expression": "(N - 1) * PITCH"}},
+
+  {"command": "parameters.add", "params": {"name": "PLATE_L", "expression": "${standards.hp45.envelope.nozzle_plate_mm[1]} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate.front_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CAP_X", "expression": "PLATE_F + PLATE_L / 2"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_Z", "expression": "${service.nozzle_plate.under_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CLOSED", "expression": "${standards.seal-strip.closed_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "RIM", "expression": "PLATE_Z - CLOSED"}},
+
+  {"command": "parameters.add", "params": {"name": "SPINE_F", "expression": "${service.spine_front_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "JAW", "expression": "${service.spine_jaw_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BLADE_FIT", "expression": "${service.blade_fit_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BLADE_T", "expression": "${standards.wiper-blade.thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BLADE_H", "expression": "${standards.wiper-blade.height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CLEAR", "expression": "${service.clear_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "LIFT", "expression": "${service.lift_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SPINE_TOP", "expression": "-CLEAR + LIFT"}},
+  {"command": "parameters.add", "params": {"name": "HELD", "expression": "BLADE_H - PLATE_Z - CLEAR"}},
+  {"command": "parameters.add", "params": {"name": "BLADE_X", "expression": "SPINE_F - JAW - BLADE_T - BLADE_FIT"}},
+  {"command": "parameters.add", "params": {"name": "BLADE_Z", "expression": "SPINE_TOP - HELD"}},
+
+  {"command": "parameters.add", "params": {"name": "SERVO_X", "expression": "${service.servo_x_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SOFF", "expression": "${service.servo_offset_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "TAB_TOP", "expression": "${service.tab_top_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "TAB_T", "expression": "${service.tab_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "TAB_CLEAR", "expression": "${service.tab_clear_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "CASE_H", "expression": "${standards.mg90s.case.height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "BOSS_H", "expression": "${standards.mg90s.output.boss_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "ARM_T", "expression": "${standards.mg90s.horn.arm_thickness_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PIN_H", "expression": "${standards.mg90s.horn.pin_height_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "SERVO_Z", "expression": "TAB_TOP - TAB_T - TAB_CLEAR - CASE_H - BOSS_H - ARM_T - PIN_H"}},
+
+  {"command": "parameters.add", "params": {"name": "DROP", "expression": "0 mm"}},
+  {"command": "parameters.add", "params": {"name": "DX", "expression": "0 mm"}},
+  {"command": "parameters.add", "params": {"name": "SWING", "expression": "${service.servo_swing_deg} deg"}},
+
+  {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/station-body.design.json", "name": "station_body"}},
+  {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/wiper-carrier.design.json", "name": "carrier", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "0 mm", 0, 0, 1, "0 mm"]}},
+  {"command": "occurrence.move", "params": {"occurrence": "carrier", "translate": ["0 mm", "0 mm", "-DROP"]}},
+  {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/wiper-blade.design.json", "name": "blade", "matrix": [1, 0, 0, "BLADE_X", 0, 1, 0, "0 mm", 0, 0, 1, "BLADE_Z"]}},
+  {"command": "occurrence.move", "params": {"occurrence": "blade", "translate": ["0 mm", "0 mm", "-DROP"]}},
+  {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/mg90s-servo.design.json", "name": "servo", "matrix": [1, 0, 0, "SERVO_X", 0, 1, 0, "-SOFF", 0, 0, 1, "SERVO_Z"]}},
+  {"repeat": {"count": "${heads.count}", "var": "k", "commands": [
+   {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/spit-tray.design.json", "name": "tray_${k}", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "${k} * PITCH", 0, 0, 1, "0 mm"]}},
+   {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/docking-cap.design.json", "name": "cap_${k}", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "${k} * PITCH", 0, 0, 1, "0 mm"]}},
+   {"command": "occurrence.move", "params": {"occurrence": "cap_${k}", "translate": ["0 mm", "0 mm", "-DROP"]}},
+   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/seal-ring.design.json", "name": "seal_${k}", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "${k} * PITCH", 0, 0, 1, "RIM"]}},
+   {"command": "occurrence.move", "params": {"occurrence": "seal_${k}", "translate": ["0 mm", "0 mm", "-DROP"]}}
+  ]}},
+  {"command": "component.insert_design", "params": {"path": "$BUILD/assemblies/carriage.design.json", "name": "carriage_docked", "matrix": [1, 0, 0, "0 mm", 0, 1, 0, "LAST / 2", 0, 0, 1, "0 mm"]}},
+  {"command": "occurrence.move", "params": {"occurrence": "carriage_docked", "translate": ["DX", "0 mm", "0 mm"]}},
+
+  {"command": "inspect.interference", "params": {}},
+
+  {"command": "parameters.change", "params": {"changes": {"DROP": "LIFT"}}},
+  {"command": "solid.move", "params": {"bodies": ["mg90s_horn"], "axis": [0, 0, 1], "angle": "-SWING", "origin": ["SERVO_X", "-SOFF", "0 mm"]}},
+  {"command": "inspect.interference", "params": {}},
+  {"command": "parameters.change", "params": {"changes": {"DX": "-PLATE_F + BLADE_X"}}},
+  {"command": "inspect.interference", "params": {}},
+  {"repeat": {"count": "7", "var": "i", "commands": [
+   {"command": "parameters.change", "params": {"changes": {"DX": "-15 mm - 2.5 mm * ${i}"}}},
+   {"command": "inspect.interference", "params": {}}
+  ]}},
+  {"command": "parameters.change", "params": {"changes": {"DX": "-PLATE_F - PLATE_L + BLADE_X"}}},
+  {"command": "inspect.interference", "params": {}},
+
+  {"command": "parameters.change", "params": {"changes": {"DX": "0 mm"}}},
+  {"command": "parameters.change", "params": {"changes": {"DROP": "0 mm"}}},
+  {"command": "solid.move", "params": {"bodies": ["mg90s_horn"], "axis": [0, 0, 1], "angle": "SWING", "origin": ["SERVO_X", "-SOFF", "0 mm"]}},
+  {"command": "inspect.interference", "params": {}},
+
+  {"command": "parameters.list", "params": {}}
+ ]
+}

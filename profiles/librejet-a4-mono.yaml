@@ -25,6 +25,7 @@ includes:
   - electronics-pico
   - motion-two-motor
   - carriage-hp45
+  - service-station
 
 standards:
   - hp45
@@ -37,3 +38,6 @@ standards:
   - stepstick
   - encoder-180lpi
   - pinch-roller-20mm
+  - mg90s
+  - seal-strip
+  - wiper-blade

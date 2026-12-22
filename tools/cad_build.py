@@ -282,7 +282,9 @@ def read_checks(commands: list, results: dict, allowed: list) -> dict:
     (from parameters.list) and the touching pairs of bodies (from inspect.interference).
 
     `allowed` lists pairs that may touch, by body name without the " (2)" a copy carries;
-    a vendor model's own bodies touching is not an assembly error.
+    a vendor model's own bodies touching is not an assembly error.  A script may inspect one
+    design in several poses; the pairs are collected over all of them and each carries the
+    number of the inspection that found it, counted from the first.
     """
     checks: dict = {"parameters": None, "interference": None, "aligned": True}
     entries = [entry for entry in results.get("results", [])]
@@ -290,6 +292,7 @@ def read_checks(commands: list, results: dict, allowed: list) -> dict:
         checks["aligned"] = False  # the replies do not line up with the commands one to one: nothing can be attributed
         return checks
     permitted = {tuple(sorted(pair)) for pair in allowed}
+    found: dict = {"count": 0, "inspections": 0, "budget_exceeded": False, "pairs": []}
     for command, entry in zip(commands, entries):
         if not isinstance(entry, dict):
             continue
@@ -297,13 +300,19 @@ def read_checks(commands: list, results: dict, allowed: list) -> dict:
         if name == "parameters.list":
             checks["parameters"] = {p["name"]: [p.get("value"), p.get("unit")] for p in entry.get("parameters", [])}
         elif name == "inspect.interference":
-            pairs = []
+            # A script may inspect one design in several poses (a moved carriage, a let-down
+            # carrier...). Every pair that is not allowed is kept, with the number of the
+            # inspection that found it, counted from the first, so the failure names the pose.
+            found["inspections"] += 1
+            found["budget_exceeded"] = found["budget_exceeded"] or bool(entry.get("budget_exceeded"))
             for hit in entry.get("interferences", []):
                 bare = tuple(sorted(re.sub(r" \(\d+\)$", "", hit[side]) for side in ("a", "b")))
                 if bare in permitted:
                     continue
-                pairs.append({"a": hit["a"], "b": hit["b"], "volume_mm3": round(hit["volume_mm3"], 3), "bbox": hit["bbox"]})
-            checks["interference"] = {"count": len(pairs), "budget_exceeded": bool(entry.get("budget_exceeded")), "pairs": pairs}
+                found["pairs"].append({"check": found["inspections"], "a": hit["a"], "b": hit["b"], "volume_mm3": round(hit["volume_mm3"], 3), "bbox": hit["bbox"]})
+    if found["inspections"]:
+        found["count"] = len(found["pairs"])
+        checks["interference"] = found
     return checks
 
 
@@ -374,7 +383,9 @@ def build_one(kind: str, script: Path, report: dict, values: dict, profile_name:
             f"{rel(script)}: inspect.interference",
             None,
             f"{clash['count']} pairs of bodies touch"
+            + (f" over {clash.get('inspections', 1)} inspections" if clash.get("inspections", 1) > 1 else "")
             + (f", first {first['a']} and {first['b']} ({first['volume_mm3']} mm3)" if first else "")
+            + (f" in inspection {first['check']}" if first and "check" in first else "")
             + ("; the check ran out of budget" if clash["budget_exceeded"] else ""),
         )
     print(f"ok   {key}  {report['designs'][key]['size_mm']} mm  {report['designs'][key]['mass_g']} g")

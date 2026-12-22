@@ -224,6 +224,36 @@ def test_checks_keep_parameter_values_and_unallowed_touching_pairs():
     assert cad_build.read_checks(commands, {"results": []}, []) == {"parameters": None, "interference": None, "aligned": False}
 
 
+def test_checks_keep_the_inspection_a_touching_pair_was_found_in():
+    # One design looked at three times: as drawn, let down, and put back. Only the middle look
+    # finds a clash: the report counts it once and says which look found it.
+    inspect = {"command": "inspect.interference", "params": {}}
+    hit = {"volume_mm3": 0.025, "bbox": {"min": [0, 8.9, 0], "max": [0.5, 9.4, 0.1]}}
+    commands = [
+        {"command": "parameters.change", "params": {"changes": {"DROP": "LIFT"}}},
+        inspect,
+        inspect,
+        inspect,
+        {"command": "parameters.list", "params": {}},
+    ]
+    results = {
+        "results": [
+            {},
+            {"budget_exceeded": False, "interferences": []},
+            {"budget_exceeded": False, "interferences": [{**hit, "a": "wiper_blade_0", "b": "hp45_body"}]},
+            {"budget_exceeded": False, "interferences": [{**hit, "a": "hp45_body", "b": "hp45_nozzle_assembly"}]},
+            {"parameters": [{"name": "DROP", "value": 0.0, "unit": "mm"}]},
+        ]
+    }
+    checks = cad_build.read_checks(commands, results, [["hp45_body", "hp45_nozzle_assembly"]])
+    assert checks["interference"]["inspections"] == 3 and checks["interference"]["count"] == 1
+    assert checks["interference"]["pairs"] == [
+        {"check": 2, "a": "wiper_blade_0", "b": "hp45_body", "volume_mm3": 0.025, "bbox": hit["bbox"]}
+    ]
+    assert checks["parameters"] == {"DROP": [0.0, "mm"]}
+    assert cad_build.read_checks([{"command": "x", "params": {}}], {"results": [{}]}, [])["interference"] is None
+
+
 def test_tokens_reach_into_lists():
     script = {"commands": [{"command": "x", "params": {"c": "${heads.colour_hex[1]}", "n": "${heads.count}"}}]}
     out = cad_build.substitute(script, {"heads": {"colour_hex": ["#000", "#fff"], "count": 2}})
