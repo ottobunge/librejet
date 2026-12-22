@@ -15,6 +15,10 @@
  * file per plane of every side of every page, and a JSON file with the digest
  * of what was printed.
  */
+/* The program reads its input with read(2) and makes its directories with
+ * mkdir(2): both are POSIX. */
+#define _POSIX_C_SOURCE 200809L
+
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

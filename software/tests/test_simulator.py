@@ -169,7 +169,11 @@ def test_the_pages_of_the_golden_job_are_written_bit_for_bit(binary, tmp_path):
     generated from."""
     frames = golden_frames("job_k_simplex")
     out = tmp_path / "pages"
-    run_job(binary, out, host_frames(frames))
+    with simulator.Simulator(capabilities(), out, binary=binary) as sim:
+        for frame in host_frames(frames):
+            sim.send(lpw1.encode(frame.type, frame.payload, frame.flags))
+        sim.finish()
+        assert sim.stderr_text() == ""
 
     pages = expected_pages(frames)
     assert len(pages) == 1
@@ -309,6 +313,19 @@ def test_a_frame_of_an_unknown_type_is_answered_with_the_error_of_the_document(
         replies = sim.finish()
 
     assert lpw1.E_UNSUPPORTED in error_codes(replies)
+
+
+def test_a_frame_that_announces_more_than_the_limit_is_refused(binary, tmp_path):
+    """A frame that announces a payload above the limit of the protocol is
+    refused with E_OVERFLOW (docs/PROTOCOL.md, Frame format)."""
+    frame = bytearray(lpw1.encode(lpw1.T_JOB_START, lpw1.encode_body(lpw1.T_JOB_START, job_id=7)))
+    frame[8:12] = (lpw1.MAX_PAYLOAD + 1).to_bytes(4, "little")
+
+    with simulator.Simulator(capabilities(), tmp_path / "pages", binary=binary) as sim:
+        sim.send(bytes(frame))
+        replies = sim.finish()
+
+    assert lpw1.E_OVERFLOW in error_codes(replies)
 
 
 def test_a_page_the_printer_cannot_print_is_refused(binary, tmp_path):
