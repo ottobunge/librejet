@@ -882,6 +882,115 @@ static void test_stream_drops_one_byte_after_a_wrong_version(void)
   }
 }
 
+static void test_body_fields_refuse_a_payload_that_does_not_match(void)
+{
+  uint8_t body[32];
+  lp_field_t fields[16];
+
+  memset(body, 0, sizeof body);
+
+  /* a payload that does not match the layout of its type */
+  CHECK(lp_body_fields(LP_T_PAGE, body, 19, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_SWATH, body, 19, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_JOB_START, body, 3, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_JOB_END, body, 3, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_COMMIT, body, 3, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_CANCEL, body, 3, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_DATA_ACK, body, 3, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_STATE, body, 19, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_PROGRESS, body, 19, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_ERROR, body, 7, fields, 16) < 0);
+  CHECK(lp_body_fields(LP_T_DEBUG, body, 0, fields, 16) < 0);
+
+  /* a swath whose raster does not match its header */
+  body[12] = 1; /* rows */
+  body[16] = 1; /* plane_count */
+  body[18] = 1; /* row_bytes */
+  CHECK(lp_body_fields(LP_T_SWATH, body, 20, fields, 16) < 0);
+
+  /* the buffer for the fields must be big enough */
+  memset(body, 0, sizeof body);
+  CHECK_INT(lp_body_fields(LP_T_PAGE, body, 20, fields, 2), LP_ERR_BUFFER);
+
+  /* a status that is not one of ours */
+  CHECK_STR(lp_status_name((lp_status_t)-99), "unknown error");
+}
+
+static void test_stream_refuses_an_unknown_type(void)
+{
+  uint8_t raw[64];
+  uint8_t next[64];
+  size_t len = 0;
+  size_t len_next = 0;
+  uint8_t stream_buf[256];
+  collector_t seen;
+  lp_stream_t parser;
+
+  /* a frame of a type the printer does not know, then a frame it does */
+  CHECK_STATUS(lp_frame_encode(0xEE, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_END, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               next, sizeof next, &len_next), LP_OK);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len, NULL), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, next, len_next, NULL), LP_OK);
+
+  /* the frame is refused and reported once */
+  CHECK_INT(seen.error_count, 1);
+  if (seen.error_count == 1) {
+    CHECK_INT(seen.errors[0], LP_ERR_TYPE);
+    CHECK_INT(seen.error_offsets[0], 0);
+  }
+  /* it is skipped whole, so the frame that follows is at its place */
+  CHECK_INT(seen.count, 1);
+  if (seen.count == 1) {
+    CHECK_INT(seen.types[0], LP_T_JOB_END);
+    CHECK_INT(seen.offsets[0], len);
+  }
+}
+
+static void test_the_names_of_the_protocol(void)
+{
+  CHECK_STR(lp_type_name(LP_T_HELLO), "HELLO");
+  CHECK_STR(lp_type_name(LP_T_DATA_ACK), "DATA_ACK");
+  CHECK(lp_type_name(0xEE) == NULL);
+
+  CHECK_STR(lp_error_name(LP_E_CRC), "CRC");
+  CHECK_STR(lp_error_name(LP_E_JAM), "JAM");
+  CHECK_STR(lp_error_name(LP_E_IO), "IO");
+  CHECK(lp_error_name(0) == NULL);
+  CHECK(lp_error_name(18) == NULL);
+
+  CHECK_STR(lp_status_name(LP_OK), "ok");
+  CHECK_STR(lp_status_name(LP_ERR_TRUNCATED), "truncated");
+  CHECK_STR(lp_status_name(LP_ERR_MAGIC), "bad magic");
+  CHECK_STR(lp_status_name(LP_ERR_VERSION), "bad version");
+  CHECK_STR(lp_status_name(LP_ERR_CRC), "bad checksum");
+  CHECK_STR(lp_status_name(LP_ERR_OVERSIZE), "oversize");
+  CHECK_STR(lp_status_name(LP_ERR_TYPE), "unknown type");
+  CHECK_STR(lp_status_name(LP_ERR_DIRECTION), "wrong direction");
+  CHECK_STR(lp_status_name(LP_ERR_PAYLOAD), "bad payload");
+  CHECK_STR(lp_status_name(LP_ERR_BUFFER), "buffer too small");
+  CHECK_STR(lp_status_name(LP_ERR_RANGE), "out of range");
+
+  /* the status of a refusal is the error code the printer sends */
+  CHECK_INT(lp_status_error_code(LP_ERR_CRC), LP_E_CRC);
+  CHECK_INT(lp_status_error_code(LP_ERR_TYPE), LP_E_UNSUPPORTED);
+  CHECK_INT(lp_status_error_code(LP_ERR_OVERSIZE), LP_E_OVERFLOW);
+  CHECK_INT(lp_status_error_code(LP_ERR_MAGIC), LP_E_PROTOCOL);
+  CHECK_INT(lp_status_error_code(LP_ERR_DIRECTION), LP_E_PROTOCOL);
+  CHECK_INT(lp_status_error_code(LP_ERR_VERSION), LP_E_PROTOCOL);
+  CHECK_INT(lp_status_error_code(LP_ERR_PAYLOAD), LP_E_PROTOCOL);
+  CHECK_INT(lp_status_error_code(LP_ERR_BUFFER), LP_E_PROTOCOL);
+  CHECK_INT(lp_status_error_code(LP_ERR_TRUNCATED), LP_E_PROTOCOL);
+  CHECK_INT(lp_status_error_code(LP_ERR_RANGE), LP_E_PROTOCOL);
+}
+
 static void test_stream_never_loses_bytes(void)
 {
   uint8_t a[64];
@@ -1019,6 +1128,7 @@ int main(void)
   test_hello_layout();
   test_wrong_payload_size_is_rejected();
   test_body_fields();
+  test_body_fields_refuse_a_payload_that_does_not_match();
   test_pack_row();
   test_row_bytes();
   test_stream_splits_and_resyncs();
@@ -1026,6 +1136,8 @@ int main(void)
   test_stream_skips_a_damaged_frame();
   test_stream_reports_oversize_and_bad_magic();
   test_stream_refuses_the_wrong_direction();
+  test_stream_refuses_an_unknown_type();
+  test_the_names_of_the_protocol();
   test_stream_reports_nothing_without_a_magic();
   test_stream_reports_a_wrong_version_before_the_checksum();
   test_stream_drops_one_byte_after_a_wrong_version();
