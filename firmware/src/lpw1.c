@@ -965,9 +965,13 @@ lp_status_t lp_stream_feed(lp_stream_t *stream, const uint8_t *data, size_t len,
 {
   size_t taken;
 
-  if (consumed != NULL) {
-    *consumed = 0;
+  /* A caller that cannot learn how many bytes were taken cannot feed the
+     rest of them, so a feed without a place for the count is refused and
+     nothing is fed (docs/DECISIONS.md, D4, rule 1). */
+  if (consumed == NULL) {
+    return LP_ERR_RANGE;
   }
+  *consumed = 0;
   if (stream == NULL || stream->buf == NULL) {
     return LP_ERR_RANGE;
   }
@@ -993,8 +997,6 @@ lp_status_t lp_stream_feed(lp_stream_t *stream, const uint8_t *data, size_t len,
   /* the frames that were read leave room for the next feed */
   stream_compact(stream);
 
-  if (consumed != NULL) {
-    *consumed = taken;
-  }
+  *consumed = taken;
   return LP_OK;
 }

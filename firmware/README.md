@@ -51,6 +51,17 @@ build/fw-host/lpfw-host protocol/golden/job_k_simplex.hex
 build/fw-host/lpfw-host --stream protocol/golden/job_k_simplex.hex
 ```
 
+The coverage of `src/lpw1.c` over the ctest suite is 100% of the lines, in
+the Debug build the tests run in (no optimisation flag, that is -O0) and in
+a Release build (-O3).  To measure it:
+
+```sh
+cmake -S firmware -B build/cov -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS=--coverage
+cmake --build build/cov
+ctest --test-dir build/cov
+cd build/cov && gcov -b CMakeFiles/lpw1.dir/src/lpw1.c.gcda
+```
+
 ## The targets
 
 `LP_PLATFORM` says what the firmware is built for:
@@ -135,10 +146,15 @@ That is the whole contract:
 * A feed is never refused and never loses bytes.  `lp_stream_feed()` copies
   as many of the bytes as fit, says how many it took through `consumed` and
   reads what it holds.  What does not fit stays with the caller, who feeds
-  it again later, so the stream is never short of a byte.
-* A frame that will never fit in the buffer — the length field announces
-  more than the buffer can hold — is refused with `LP_ERR_BUFFER` and
-  skipped, and the parser looks for the next magic.
+  it again later, so the stream is never short of a byte.  `consumed` is
+  never NULL: a feed without a place for the count is refused with
+  `LP_ERR_RANGE` and feeds nothing.
+* A frame that announces more bytes than the buffer can ever hold — the
+  length field is larger than the buffer, or larger than `LP_MAX_PAYLOAD` —
+  is refused before its checksum is read: the report is `LP_ERR_BUFFER`
+  (`LP_ERR_OVERSIZE` above `LP_MAX_PAYLOAD`), its 12 header bytes are
+  dropped and the next magic is searched from there, as
+  `docs/PROTOCOL.md:458` says of the oversized frame.
 * The places the parser reports are the places in the stream, counted from
   the first byte, whatever the sizes of the feeds: the offset of a frame and
   the offset of a piece of damage are both absolute.
@@ -147,6 +163,31 @@ That is the whole contract:
   the checksum is good, and drops one byte otherwise.  The frame decoder
   refuses another version before it looks at the length or the checksum, as
   `docs/PROTOCOL.md` says of the reference.
+
+## The shared rules
+
+`docs/DECISIONS.md` holds the rules that the host and the firmware must
+share, for the points where `docs/PROTOCOL.md` states none.  The codec and
+the stream reader of this library follow these of them:
+
+| Rule | What it says | Where the C follows it |
+|---|---|---|
+| D4, rule 1 | `consumed` is never NULL: a feed without a place for the count is refused with `LP_ERR_RANGE` and feeds nothing | `src/lpw1.c:971-973` |
+| D4, rule 2 | `LP_ERR_BUFFER` is for a frame that can never fit the buffer | `src/lpw1.c:924-929` |
+| D4, rule 3 | every offset is counted from the first byte the stream was fed, whatever the sizes of the feeds | `src/lpw1.c:893`, `src/lpw1.c:957` |
+| D5, rule 1 | the reader refuses a frame of another version, of an unknown type, sent in the wrong direction, or announcing more bytes than the buffer can ever hold; each refusal is one report and the frame is not delivered | `src/lpw1.c:902-917`, `src/lpw1.c:924-929`, `src/lpw1.c:939-947` |
+| D5, rule 2 | the version is checked before the checksum | `src/lpw1.c:902` (the stream reader), `src/lpw1.c:305` (the codec) |
+| D5, rule 3 | a refused frame is skipped by its length when its checksum is good, and one byte is dropped otherwise | `src/lpw1.c:902-917` |
+| D5, rule 4 | bytes with no magic in them are reported once, when a magic is found after them, and not at all when none is | `src/lpw1.c:884-895` |
+
+The codec (`lp_frame_decode`) follows D5 rules 1 and 2 as well: it refuses
+another version before it looks at the length or the checksum
+(`src/lpw1.c:305-307`), a type it does not know (`src/lpw1.c:319-321`) and a
+frame in the wrong direction (`src/lpw1.c:322-324`).
+
+D1 to D3 wait for the part of the firmware that holds a job: the codec and
+the stream reader carry frames, and what happens to the job, the sheet and
+the carriage is the printer's to design.
 
 ## The rules the C adds
 
@@ -161,7 +202,7 @@ the code and what the document says:
 | a frame in the wrong direction is refused (`LP_ERR_DIRECTION`) | `src/lpw1.c:322-323`, `src/lpw1.c:944-947` | the direction sets are given (`:90-103`) but no rule; open question 3 (`:1088`) |
 | the stream parser checks the version and drops the frame | `src/lpw1.c:902-917` | `:421`: "The stream decoder does not check the version"; open question 16 (`:1114`) |
 | the frame decoder applies MAX_PAYLOAD | `src/lpw1.c:308-310` | `:54`: "`decode` does not apply the limit"; open question 18 (`:1118`) |
-| the stream parser refuses a frame that can never fit in its buffer | `src/lpw1.c:924-929` | the document has no buffer at all: `:453`, the reference grows without limit |
+| the stream parser refuses a frame that announces more bytes than its buffer can ever hold, reports LP_ERR_BUFFER and drops its 12 header bytes, then looks for the next magic | `src/lpw1.c:924-929` | the document has no buffer at all: `:453`, the reference grows without limit |
 | the stream parser keeps the flags of a frame | `src/lpw1.c:953` | `:463`: "every frame comes back with flags 0"; open question 17 (`:1116`) |
 | the error callback gets the place of the damage in the stream | `include/lpw1.h:322-325` | `:1130`: the offsets of the reference are relative to the buffer of the call, "a caller that feeds the stream in pieces cannot locate the damage from these numbers" |
 | the error code of a refusal: `LP_ERR_TYPE` is E_UNSUPPORTED and `LP_ERR_OVERSIZE` is E_OVERFLOW | `src/lpw1.c:165-173` | `:458`: the reference reports an oversize frame in a stream as E_PROTOCOL |
@@ -181,10 +222,36 @@ checksum of a frame covers the header *and* the payload (`:49`), and a
 ## Known limits
 
 * The streaming parser holds a whole frame in the caller's buffer, so the
-  buffer has to be as large as the largest frame the peer may send.  A swath
-  of 50 rows of four planes is 124 kB, more than a Pico has; the parser will
-  need a version that hands the payload out in pieces when the printer side
-  is written.
+  buffer has to be as large as the largest frame the peer may send.  The
+  largest payload of each type, from the layouts in `include/lpw1.h`, and
+  the frame it makes with the 12 header bytes and the 4 checksum bytes:
+
+  | Type | The largest payload | The layout |
+  |---|---|---|
+  | HELLO | the capabilities document runs to the end of the payload: `LP_MAX_PAYLOAD` | `LP_HELLO_HEADER_SIZE` |
+  | PAGE | 20 bytes | `LP_PAGE_PAYLOAD_SIZE` |
+  | SWATH | 20 bytes and the raster, which is rows × planes × row_bytes, so `LP_MAX_PAYLOAD` | `LP_SWATH_HEADER_SIZE` |
+  | JOB_START, JOB_END, COMMIT, CANCEL, DATA_ACK | 4 bytes | `LP_JOB_PAYLOAD_SIZE` |
+  | STATE | 20 bytes | `LP_STATE_PAYLOAD_SIZE` |
+  | PROGRESS | 20 bytes | `LP_PROGRESS_PAYLOAD_SIZE` |
+  | ERROR | 8 bytes and a message of at most 65535 bytes: 65543 | `LP_ERROR_HEADER_SIZE` |
+  | DEBUG | the text runs to the end of the payload: `LP_MAX_PAYLOAD` | `LP_DEBUG_HEADER_SIZE` |
+
+  The biggest frame the reference printer sends is a swath.  Its
+  capabilities document says a swath of 50 rows
+  (`protocol/generate_golden.py:29`) and the A4 width at 600 dpi is 4961
+  pixels (`protocol/generate_golden.py:27`), so a row of one plane is 621
+  bytes and the raster of four planes is 50 × 4 × 621 = 124200 bytes.  The
+  frame is that, with the 20 bytes of the swath header, the 12 header bytes
+  and the 4 checksum bytes: 124236 bytes, more than a Pico has.  The
+  command that prints the figure:
+
+  ```sh
+  python3 -c "print(50 * 4 * ((4961 + 7) // 8) + 20 + 12 + 4, 'bytes')"
+  ```
+
+  The parser will need a version that hands the payload out in pieces when
+  the printer side is written.
 * The capabilities document of a `HELLO` frame is handled as the bytes it
   is: the library checks its length and hands it over, but it does not parse
   the JSON.  The printer needs a JSON reader of its own for that.

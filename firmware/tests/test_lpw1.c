@@ -567,6 +567,15 @@ static void collect_error(void *user, lp_status_t status, uint64_t offset)
   c->error_count++;
 }
 
+/* A feed of the stream for the tests that do not care how many bytes were
+ * taken: the count is never NULL (docs/DECISIONS.md, D4, rule 1). */
+static lp_status_t feed(lp_stream_t *parser, const uint8_t *data, size_t len)
+{
+  size_t consumed = 0;
+
+  return lp_stream_feed(parser, data, len, &consumed);
+}
+
 /* Say what the parser read: the type of every frame and the place it was at
  * in the stream.  A test that counts the frames prints them when it finds
  * another number than it expects. */
@@ -612,7 +621,7 @@ static void test_stream_splits_and_resyncs(void)
 
   for (i = 0; i < whole_len; i += 3u) {
     size_t chunk = (whole_len - i < 3u) ? whole_len - i : 3u;
-    CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk, NULL), LP_OK);
+    CHECK_STATUS(feed(&parser, whole + i, chunk), LP_OK);
   }
   CHECK_INT(seen.count, 2);
   if (seen.count == 2) {
@@ -643,10 +652,10 @@ static void test_stream_waits_for_a_complete_frame(void)
   parser.user = &seen;
 
   for (i = 0; i + 1u < len; i++) {
-    CHECK_STATUS(lp_stream_feed(&parser, raw + i, 1, NULL), LP_OK);
+    CHECK_STATUS(feed(&parser, raw + i, 1), LP_OK);
     CHECK_INT(seen.count, 0); /* a partial frame waits for more */
   }
-  CHECK_STATUS(lp_stream_feed(&parser, raw + len - 1u, 1, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, raw + len - 1u, 1), LP_OK);
   CHECK_INT(seen.count, 1);
   CHECK_INT(seen.types[0], LP_T_JOB_START);
   CHECK_INT(lp_stream_buffered(&parser), 0);
@@ -676,7 +685,7 @@ static void test_stream_skips_a_damaged_frame(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, whole, len_a + len_b, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, whole, len_a + len_b), LP_OK);
 
   CHECK_INT(seen.count, 1);
   if (seen.count == 1) {
@@ -700,7 +709,7 @@ static void test_stream_reports_oversize_and_bad_magic(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, LP_HEADER_SIZE, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, raw, LP_HEADER_SIZE), LP_OK);
   CHECK_INT(seen.count, 0);
   CHECK_INT(seen.error_count, 1);
   if (seen.error_count == 1) {
@@ -715,7 +724,7 @@ static void test_stream_reports_oversize_and_bad_magic(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, 32, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, raw, 32), LP_OK);
   CHECK_INT(seen.count, 0);
   CHECK_INT(seen.error_count, 0);
 }
@@ -735,7 +744,7 @@ static void test_stream_refuses_the_wrong_direction(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, len, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, raw, len), LP_OK);
   CHECK_INT(seen.count, 0);
   CHECK_INT(seen.error_count, 1);
   if (seen.error_count == 1) {
@@ -798,14 +807,14 @@ static void test_stream_reports_nothing_without_a_magic(void)
   parser.user = &seen;
 
   /* no magic in the rest: nothing is reported, the last three bytes are kept */
-  CHECK_STATUS(lp_stream_feed(&parser, garbage, sizeof garbage, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, garbage, sizeof garbage), LP_OK);
   CHECK_INT(seen.error_count, 0);
   CHECK_INT(seen.count, 0);
   CHECK_INT(lp_stream_buffered(&parser), 3);
 
   /* the magic that comes after them is reported once, with the bytes that
      were skipped before it */
-  CHECK_STATUS(lp_stream_feed(&parser, raw, len, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, raw, len), LP_OK);
   CHECK_INT(seen.error_count, 1);
   if (seen.error_count == 1) {
     CHECK_INT(seen.errors[0], LP_ERR_MAGIC);
@@ -840,8 +849,8 @@ static void test_stream_reports_a_wrong_version_before_the_checksum(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, versioned, len_versioned, NULL), LP_OK);
-  CHECK_STATUS(lp_stream_feed(&parser, next, len_next, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, versioned, len_versioned), LP_OK);
+  CHECK_STATUS(feed(&parser, next, len_next), LP_OK);
 
   /* one report for the refused frame, and the version error comes first */
   CHECK_INT(seen.error_count, 1);
@@ -880,8 +889,8 @@ static void test_stream_drops_one_byte_after_a_wrong_version(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, versioned, len_versioned, NULL), LP_OK);
-  CHECK_STATUS(lp_stream_feed(&parser, next, len_next, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, versioned, len_versioned), LP_OK);
+  CHECK_STATUS(feed(&parser, next, len_next), LP_OK);
 
   /* the version is reported, and the magic inside the payload is looked at,
      so the frame it starts is refused as well */
@@ -951,8 +960,8 @@ static void test_stream_refuses_an_unknown_type(void)
   parser.on_frame = collect_frame;
   parser.on_error = collect_error;
   parser.user = &seen;
-  CHECK_STATUS(lp_stream_feed(&parser, raw, len, NULL), LP_OK);
-  CHECK_STATUS(lp_stream_feed(&parser, next, len_next, NULL), LP_OK);
+  CHECK_STATUS(feed(&parser, raw, len), LP_OK);
+  CHECK_STATUS(feed(&parser, next, len_next), LP_OK);
 
   /* the frame is refused and reported once */
   CHECK_INT(seen.error_count, 1);
@@ -1003,6 +1012,40 @@ static void test_the_names_of_the_protocol(void)
   CHECK_INT(lp_status_error_code(LP_ERR_BUFFER), LP_E_PROTOCOL);
   CHECK_INT(lp_status_error_code(LP_ERR_TRUNCATED), LP_E_PROTOCOL);
   CHECK_INT(lp_status_error_code(LP_ERR_RANGE), LP_E_PROTOCOL);
+}
+
+static void test_stream_refuses_a_feed_without_a_place_for_the_count(void)
+{
+  uint8_t raw[64];
+  size_t len = 0;
+  uint8_t stream_buf[256];
+  collector_t seen;
+  lp_stream_t parser;
+  size_t consumed = 0;
+
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+
+  /* a caller that cannot learn how many bytes were taken cannot feed the
+     rest of them: the feed is refused and nothing is fed */
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len, NULL), LP_ERR_RANGE);
+  CHECK_INT(seen.count, 0);
+  CHECK_INT(seen.error_count, 0);
+  CHECK_INT(lp_stream_buffered(&parser), 0);
+
+  /* the same bytes with a place for the count are read */
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len, &consumed), LP_OK);
+  CHECK_INT(consumed, len);
+  CHECK_INT(seen.count, 1);
+  if (seen.count == 1) {
+    CHECK_INT(seen.types[0], LP_T_JOB_START);
+    CHECK_INT(seen.offsets[0], 0);
+  }
 }
 
 static void test_stream_never_loses_bytes(void)
@@ -1082,7 +1125,7 @@ static void test_stream_counts_the_places_in_the_stream(void)
      rest of the buffer is not part of the stream. */
   for (i = 0; i < whole_len; i += 7u) {
     size_t chunk = (whole_len - i < 7u) ? whole_len - i : 7u;
-    CHECK_STATUS(lp_stream_feed(&parser, whole + i, chunk, NULL), LP_OK);
+    CHECK_STATUS(feed(&parser, whole + i, chunk), LP_OK);
   }
   if (seen.count != 1u) {
     print_frames(&seen);
@@ -1157,6 +1200,7 @@ int main(void)
   test_stream_reports_oversize_and_bad_magic();
   test_stream_refuses_the_wrong_direction();
   test_stream_refuses_an_unknown_type();
+  test_stream_refuses_a_feed_without_a_place_for_the_count();
   test_the_names_of_the_protocol();
   test_stream_reports_nothing_without_a_magic();
   test_stream_reports_a_wrong_version_before_the_checksum();
