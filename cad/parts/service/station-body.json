@@ -56,7 +56,7 @@
   {"command": "parameters.add", "params": {"name": "PITCH", "expression": "W + 2 * W_CLEAR + GAP + WALL"}},
   {"command": "parameters.add", "params": {"name": "LAST", "expression": "(N - 1) * PITCH"}},
 
-  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate_front_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate.front_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "PLATE_A", "expression": "${standards.hp45.envelope.nozzle_plate_mm[0]} mm"}},
   {"command": "parameters.add", "params": {"name": "CAP_X", "expression": "PLATE_F + PLATE_L / 2"}},
   {"command": "parameters.add", "params": {"name": "HX", "expression": "PLATE_L / 2 + OVER + FIT + MEMBER"}},

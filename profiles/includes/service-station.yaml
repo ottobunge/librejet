@@ -4,16 +4,18 @@
 # Frame, with the carriage parked: x runs along the scan axis, from the platen toward the rest
 # of the station, measured in the docked cartridge's own frame, whose origin is the middle of
 # the cartridge's contact end at the level of its feet. The nozzle plate of a docked head runs
-# from x 0.2 (nozzle_plate_front_mm) to 18.8 (front_mm, front_mm + its length). The station's
+# from x 0.2 (nozzle_plate.front_mm) to 18.8 (nozzle_plate.front_mm + its length). The station's
 # own parts keep that x and z and count y from the outer head's centre line, so the figures
 # below are offsets from the head they belong to.
 #
 # What moves: the carriage leaves the dock toward the platen and comes back. Each pass takes the
 # nozzle plate over that head's spit tray, then over the blade, which stands between the tray
 # and the platen, so one round trip wipes the plate twice. The lifting carrier, which carries
-# the caps and the blade, is drawn capped: raised 1 mm (lift_mm), each cap's seal on its nozzle
+# the caps and the blades, is drawn capped: raised 1 mm (lift_mm), each cap's seal on its nozzle
 # plate. Lowered, the caps are 1 mm under the plates and the head travels over them; the blade's
-# edge comes down to the level of the plates' underside.
+# edge comes down to the level of the plates' underside. The feet stand 0.1 below that level,
+# from 8.9 to 9.4 out from a head's centre line, so no blade may reach them: there is one
+# blade per head, 17.2 wide, which clears that head's feet by 0.3.
 #
 # Every figure here is a first layout. Nothing of the chassis is modelled yet, so the station
 # body has to stand clear of whatever the chassis puts there, and the chassis has to leave the
@@ -24,10 +26,15 @@ service:
   clear_mm: 0.5
   # how far the carrier rises from the wiping position to the capped one
   lift_mm: 1.0
-  # where the docked nozzle plate sits: 0.2 in front of the cartridge's contact end, its
-  # underside 0.1 above the level of the feet
-  nozzle_plate_front_mm: 0.2
-  nozzle_plate_under_mm: 0.1
+  # where the docked nozzle plate sits in the cartridge's frame: 0.2 in front of the contact
+  # end, its underside 0.1 above the level of the feet. Both are the vendor model's own
+  # figures, which the HP45 standard keeps as well: its plate runs from 0.2 to 18.8 along the
+  # scan axis, over feet whose faces are at 0.
+  nozzle_plate:
+    front_mm: 0.2
+    under_mm: 0.1
+    confidence: vendor model
+    source: heads/hp45/geometry.json
 
   # station body: one plate under the docked carriage, on the chassis, carrying the servo and
   # the two pins the lifting carrier rides on. Its top stands 8.6 under the feet level, clear of
@@ -117,7 +124,7 @@ service:
 
   # docking caps, one per head: a cup under the nozzle plate that the carrier raises and lowers
   # and that shuts the plate off from the air when the carriage is parked. Its faces stand this
-  # far inside the plate's outline across, where the cartridge's feet are level with the plate,
+  # far inside the plate's outline across, where the cartridge's feet stand 0.1 below the plate,
   # and this far beyond it at both ends along the scan axis.
   cap_edge_mm: 0.6
   cap_overhang_mm: 0.2

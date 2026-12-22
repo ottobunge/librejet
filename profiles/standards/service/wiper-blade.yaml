@@ -1,12 +1,14 @@
 # Wiper blade of the service station: the strip of polyurethane sheet that the wiper carrier
-# drags across the nozzle plate. It is bought as sheet and cut to the station's width, which the
-# service station's own figures give (profiles/includes/service-station.yaml), so only its
-# section is a standard.
+# drags across the nozzle plate. There is one blade for each head, bought as sheet and cut to
+# the width of one nozzle plate, so its section and its width are a standard here.
 #
 # No supplier is chosen yet, so the section is an assumption: 0.5 mm sheet in a soft grade,
 # 3.0 mm tall, of which the carrier's spine holds the lower 2.4 mm in a slot. It is 17.2 mm
 # wide, 0.4 mm short of the nozzle plate's 18.0 mm at each side, where the cartridge's feet
-# stand level with the plate's underside.
+# stand 0.1 mm below the plate: their faces on the paper are at z 0 and the plate's underside
+# at z 0.1 in the vendor model (heads/hp45/geometry.json), and the blade's edge comes down to
+# that underside. A blade as wide as the row of heads would cut 0.1 mm into every foot it
+# passed; this one clears the feet beside it by 0.3.
 width_mm: 17.2
 thickness_mm: 0.5
 height_mm: 3.0

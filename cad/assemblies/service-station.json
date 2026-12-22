@@ -2,10 +2,10 @@
  "title": "Service station assembly",
  "part_number": "LJ-ME-SERVICE-ASM-01",
  "notes": [
-  "The service station with the carriage assembly docked against it: the station body, the lifting carrier with one docking cap, one seal ring and one spit tray per head of the profile, one wiper blade across all the heads, the MG90S that lifts the carrier, and the carriage with its cartridges parked over the caps.",
-  "The station body is drawn in the frame of the outer head, with the carriage parked, so it is inserted where it is. The carrier, the caps, the seal rings and the trays are drawn about the middle of that head's nozzle plate, so each of them is moved out to it. The carriage is built with each head's nozzle plate at the same place along x as the outer head's docked one, about the middle of its row of heads, so it is only moved along y, until its first head lies over the outer head. Nothing is turned: the station's frame has x along the scan axis from the platen toward the rest of the station, as the carriage's has.",
-  "The carrier is drawn capped: raised 1 mm, each seal ring on its nozzle plate. The blade sits in the spine's slot, its wiping face toward the platen, held by the grub screws. The servo hangs under the station's plate with its horn's pin under the carrier's tab, 0.05 short of touching it.",
-  "The build fails if the station and the docked carriage share volume, if the carrier and the station body do, if a cap, its seal, a tray or the blade shares volume with anything, or if the servo touches the carrier. The one pair it allows is the cartridge's own: its nozzle assembly is inside the envelope of its body, which the carriage assembly allows for the same reason.",
+  "The service station with the carriage assembly docked against it: the station body, the lifting carrier with one docking cap, one seal ring, one spit tray and one wiper blade per head of the profile, the MG90S that lifts the carrier, and the carriage with its cartridges parked over the caps.",
+  "The station body is drawn in the frame of the outer head, with the carriage parked, so it is inserted where it is. The carrier, the caps, the seal rings and the trays are drawn about the middle of that head's nozzle plate, so each of them is moved out to it. The blades are drawn the same way, one per head at that head's place along the row, so the set is only moved out to the first head's. The carriage is built with each head's nozzle plate at the same place along x as the outer head's docked one, about the middle of its row of heads, so it is only moved along y, until its first head lies over the outer head. Nothing is turned: the station's frame has x along the scan axis from the platen toward the rest of the station, as the carriage's has.",
+  "The carrier is drawn capped: raised 1 mm, each seal ring on its nozzle plate. The blades sit in the spine's slot, their wiping faces toward the platen, held by the grub screws. The servo hangs under the station's plate with its horn's pin under the carrier's tab, 0.05 short of touching it. What the carrier rides on, the caps, the seal rings and the blades, is moved down by the DROP parameter, and the docked carriage along x by the DX parameter; both are 0 as drawn, and the same moves pose the assembly for the checks below.",
+  "The build fails if the station and the docked carriage share volume, if the carrier and the station body do, if a cap, its seal, a tray or a blade shares volume with anything, or if the servo touches the carrier, in every pose it looks at. It looks at the assembly as drawn; then with the carrier let down by its lift and the servo's horn swung away, as it is when the station wipes, at the dock and all along the wipe: the carriage is brought toward the platen until the nozzle plates' front edges reach the blades, looked at every 2.5 mm from 15 to 30 mm, and once more as their rear edges leave them (14.9 to 33.5 mm from the dock, where every blade stands under its head's plate, whose underside is level with the blades' edges and whose feet beside it reach 0.1 below them); every look takes in every head, because the row moves as one; and as drawn again, after the horn is swung back and the parameters are returned to 0, so that what is saved and drawn is what was inspected first. The one pair it allows is the cartridge's own: its nozzle assembly is inside the envelope of its body, which the carriage assembly allows for the same reason.",
   "The cut-servo view is looked at from inboard of its cut, 130 degrees round from +x toward +y and 30 degrees above, from 61.5 mm. Its camera is set to what the cut keeps, which is the same in both profiles, so that it fills 90 per cent of the frame in each direction."
  ],
  "interference_allowed": [["hp45_body", "hp45_nozzle_assembly"]],
@@ -26,9 +26,9 @@
   {"command": "parameters.add", "params": {"name": "LAST", "expression": "(N - 1) * PITCH"}},
 
   {"command": "parameters.add", "params": {"name": "PLATE_L", "expression": "${standards.hp45.envelope.nozzle_plate_mm[1]} mm"}},
-  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate_front_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate.front_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "CAP_X", "expression": "PLATE_F + PLATE_L / 2"}},
-  {"command": "parameters.add", "params": {"name": "PLATE_Z", "expression": "${service.nozzle_plate_under_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_Z", "expression": "${service.nozzle_plate.under_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "CLOSED", "expression": "${standards.seal-strip.closed_thickness_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "RIM", "expression": "PLATE_Z - CLOSED"}},
 
@@ -55,18 +55,45 @@
   {"command": "parameters.add", "params": {"name": "PIN_H", "expression": "${standards.mg90s.horn.pin_height_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "SERVO_Z", "expression": "TAB_TOP - TAB_T - TAB_CLEAR - CASE_H - BOSS_H - ARM_T - PIN_H"}},
 
+  {"command": "parameters.add", "params": {"name": "DROP", "expression": "0 mm"}},
+  {"command": "parameters.add", "params": {"name": "DX", "expression": "0 mm"}},
+  {"command": "parameters.add", "params": {"name": "SWING", "expression": "${service.servo_swing_deg} deg"}},
+
   {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/station-body.design.json", "name": "station_body"}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/wiper-carrier.design.json", "name": "carrier", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "0 mm", 0, 0, 1, "0 mm"]}},
-  {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/wiper-blade.design.json", "name": "blade", "matrix": [1, 0, 0, "BLADE_X", 0, 1, 0, "LAST / 2", 0, 0, 1, "BLADE_Z"]}},
+  {"command": "occurrence.move", "params": {"occurrence": "carrier", "translate": ["0 mm", "0 mm", "-DROP"]}},
+  {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/wiper-blade.design.json", "name": "blade", "matrix": [1, 0, 0, "BLADE_X", 0, 1, 0, "0 mm", 0, 0, 1, "BLADE_Z"]}},
+  {"command": "occurrence.move", "params": {"occurrence": "blade", "translate": ["0 mm", "0 mm", "-DROP"]}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/mg90s-servo.design.json", "name": "servo", "matrix": [1, 0, 0, "SERVO_X", 0, 1, 0, "-SOFF", 0, 0, 1, "SERVO_Z"]}},
   {"repeat": {"count": "${heads.count}", "var": "k", "commands": [
    {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/spit-tray.design.json", "name": "tray_${k}", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "${k} * PITCH", 0, 0, 1, "0 mm"]}},
    {"command": "component.insert_design", "params": {"path": "$BUILD/parts/service/docking-cap.design.json", "name": "cap_${k}", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "${k} * PITCH", 0, 0, 1, "0 mm"]}},
-   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/seal-ring.design.json", "name": "seal_${k}", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "${k} * PITCH", 0, 0, 1, "RIM"]}}
+   {"command": "occurrence.move", "params": {"occurrence": "cap_${k}", "translate": ["0 mm", "0 mm", "-DROP"]}},
+   {"command": "component.insert_design", "params": {"path": "$BUILD/vendor/seal-ring.design.json", "name": "seal_${k}", "matrix": [1, 0, 0, "CAP_X", 0, 1, 0, "${k} * PITCH", 0, 0, 1, "RIM"]}},
+   {"command": "occurrence.move", "params": {"occurrence": "seal_${k}", "translate": ["0 mm", "0 mm", "-DROP"]}}
   ]}},
   {"command": "component.insert_design", "params": {"path": "$BUILD/assemblies/carriage.design.json", "name": "carriage_docked", "matrix": [1, 0, 0, "0 mm", 0, 1, 0, "LAST / 2", 0, 0, 1, "0 mm"]}},
+  {"command": "occurrence.move", "params": {"occurrence": "carriage_docked", "translate": ["DX", "0 mm", "0 mm"]}},
 
   {"command": "inspect.interference", "params": {}},
+
+  {"command": "parameters.change", "params": {"changes": {"DROP": "LIFT"}}},
+  {"command": "solid.move", "params": {"bodies": ["mg90s_horn"], "axis": [0, 0, 1], "angle": "-SWING", "origin": ["SERVO_X", "-SOFF", "0 mm"]}},
+  {"command": "inspect.interference", "params": {}},
+  {"command": "parameters.change", "params": {"changes": {"DX": "-PLATE_F + BLADE_X"}}},
+  {"command": "inspect.interference", "params": {}},
+  {"repeat": {"count": "7", "var": "i", "commands": [
+   {"command": "parameters.change", "params": {"changes": {"DX": "-15 mm - 2.5 mm * ${i}"}}},
+   {"command": "inspect.interference", "params": {}}
+  ]}},
+  {"command": "parameters.change", "params": {"changes": {"DX": "-PLATE_F - PLATE_L + BLADE_X"}}},
+  {"command": "inspect.interference", "params": {}},
+
+  {"command": "parameters.change", "params": {"changes": {"DX": "0 mm"}}},
+  {"command": "parameters.change", "params": {"changes": {"DROP": "0 mm"}}},
+  {"command": "solid.move", "params": {"bodies": ["mg90s_horn"], "axis": [0, 0, 1], "angle": "SWING", "origin": ["SERVO_X", "-SOFF", "0 mm"]}},
+  {"command": "inspect.interference", "params": {}},
+
   {"command": "parameters.list", "params": {}}
  ]
 }

@@ -2,17 +2,17 @@
  "title": "Lifting wiper carrier",
  "part_number": "LJ-ME-WIPER-CARRIER-01",
  "notes": [
-  "The lifting carrier of the service station: the printed frame that carries the docking caps and the wiper blade and rises and falls on two pins under the push of the servo. It is drawn capped: raised 1 mm, each cap's seal on its nozzle plate.",
-  "A frame with an opening hangs round each cap, its lip resting on the frame's top. A spine across all the heads holds the blade in a slot along its front face, clamped by a grub screw under each head, and side rails join the frames to the spine past the spit trays. A tower stands on each pin, outboard of the carriage's outer wall, on a foot that joins the outer frame; the two feet are what keep the carrier from turning on its pins.",
+  "The lifting carrier of the service station: the printed frame that carries the docking caps and the wiper blades and rises and falls on two pins under the push of the servo. It is drawn capped: raised 1 mm, each cap's seal on its nozzle plate.",
+  "A frame with an opening hangs round each cap, its lip resting on the frame's top. A spine across all the heads holds the blades, one for each head, in a slot along its front face, each clamped by the grub screw under its head, and side rails join the frames to the spine past the spit trays. A tower stands on each pin, outboard of the carriage's outer wall, on a foot that joins the outer frame; the two feet are what keep the carrier from turning on its pins.",
   "Out past the outer frame on the servo's side a tab cantilevers toward the servo, its top 0.8 under the feet level. It joins the frame by a riser that stands 0.2 outboard of the cap's lip, the frame's fit, so the lip keeps its seat on that member and the cap still drops in from above. Its underside is a ramp that rises by the lift over the distance the servo's pin travels along it, so the pin holds the carrier up when it is at the platen's end of the ramp and lets it down when it swings away. The pin's top is flat, so the tab comes down on it at the pin's edge on the platen's side, where the ramp is lowest over the pin, and with the carrier raised the ramp stands the tab's clearance above that edge. The ramp runs on past the pin toward the platen's end, where it ends 0.25 lower than over that edge, so the pin lifts the carrier at that edge alone.",
-  "It is in the frame of the outer head, with the carriage parked: the origin is the middle of that head's nozzle plate outline, x along the scan axis from the platen toward the rest of the station, y across it toward the next head, z up from the cartridge's feet level. Lowered, the spine's top is 0.5 under the feet level and the blade's edge is at the level of the nozzle plate's underside.",
-  "How far the frames, the spine and the blade stand off the head and the trays is laid out in profiles/includes/service-station.yaml. The lowered position is not drawn: the clearances it needs follow from that layout and the lift."
+  "It is in the frame of the outer head, with the carriage parked: the origin is the middle of that head's nozzle plate outline, x along the scan axis from the platen toward the rest of the station, y across it toward the next head, z up from the cartridge's feet level. Lowered, the spine's top is 0.5 under the feet level and each blade's edge is at the level of the nozzle plate's underside, clear of the feet beside it, which stand 0.1 below the plate.",
+  "How far the frames, the spine and the blades stand off the head and the trays is laid out in profiles/includes/service-station.yaml. The lowered position is not drawn: the clearances it needs follow from that layout and the lift."
  ],
  "commands": [
   {"command": "parameters.add", "params": {"name": "PLATE_A", "expression": "${standards.hp45.envelope.nozzle_plate_mm[0]} mm"}},
   {"command": "parameters.add", "params": {"name": "PLATE_L", "expression": "${standards.hp45.envelope.nozzle_plate_mm[1]} mm"}},
-  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate_front_mm} mm"}},
-  {"command": "parameters.add", "params": {"name": "PLATE_Z", "expression": "${service.nozzle_plate_under_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_F", "expression": "${service.nozzle_plate.front_mm} mm"}},
+  {"command": "parameters.add", "params": {"name": "PLATE_Z", "expression": "${service.nozzle_plate.under_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "CLEAR", "expression": "${service.clear_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "LIFT", "expression": "${service.lift_mm} mm"}},
   {"command": "parameters.add", "params": {"name": "F_BOT", "expression": "${service.frame_bottom_mm} mm"}},
