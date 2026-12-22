@@ -56,5 +56,21 @@ add_executable(lpfw-host src/main_host.c)
 target_link_libraries(lpfw-host PRIVATE lpw1)
 lp_warnings(lpfw-host)
 
+# The firmware simulator: the printer's end of the wire, for the tests of the
+# host software.  It is built from the protocol library, so the frames it
+# reads and the frames it writes are the frames of LPW-1.  It links the
+# SHA-256 of the tests (tests/sha256.c) to write the digest of the pages it
+# prints; the protocol library itself has no use for one.
+add_executable(lpw1-sim
+  sim/main_sim.c
+  sim/printer.c
+  sim/json.c
+  tests/sha256.c)
+target_link_libraries(lpw1-sim PRIVATE lpw1)
+target_include_directories(lpw1-sim PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/sim
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+lp_warnings(lpw1-sim)
+
 enable_testing()
 add_subdirectory(tests)

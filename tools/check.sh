@@ -11,12 +11,27 @@ fail() { printf 'FAILED: %s\n' "$*"; status=1; }
 export PYTHONPATH="${PWD}/software/src${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONDONTWRITEBYTECODE=1
 
+# The simulator test needs the simulator, and the simulator is built below.
+# Where there is no simulator the test is skipped, so it is left out of the
+# run of the other tests of the host software.
+skip_simulator=()
+if [ -d firmware/sim ]; then
+  skip_simulator=(--ignore software/tests/test_simulator.py)
+fi
+
 step "protocol and tools unit tests"
 python3 -m pytest protocol/tests tools/tests -q || fail "protocol/tools tests"
 
 if [ -d software/tests ]; then
   step "host software tests"
-  python3 -m pytest software/tests -q || fail "software tests"
+  python3 -m pytest software/tests -q "${skip_simulator[@]}" || fail "software tests"
+fi
+
+if [ -d firmware/sim ] && [ -f software/tests/test_simulator.py ]; then
+  step "firmware simulator build"
+  python3 software/tests/simulator.py --build || fail "firmware simulator build"
+  step "firmware simulator test"
+  python3 -m pytest software/tests/test_simulator.py -q || fail "firmware simulator test"
 fi
 
 if [ -f firmware/CMakeLists.txt ]; then
