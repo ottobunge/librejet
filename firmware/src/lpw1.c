@@ -176,12 +176,14 @@ uint16_t lp_status_error_code(lp_status_t status)
 
 uint32_t lp_row_bytes(uint32_t width_px)
 {
-  return (width_px * LP_BITS_PER_PIXEL + 7u) / 8u;
+  /* the count is made in 64 bits: a width of 0xffffffff must not wrap */
+  return (uint32_t)(((uint64_t)width_px * (uint64_t)LP_BITS_PER_PIXEL + 7u) / 8u);
 }
 
-uint32_t lp_swath_data_bytes(uint32_t rows, uint32_t plane_count, uint32_t width_px)
+uint64_t lp_swath_data_bytes(uint32_t rows, uint32_t plane_count, uint32_t width_px)
 {
-  return rows * plane_count * lp_row_bytes(width_px);
+  /* the count is made in 64 bits: three large numbers multiplied must not wrap */
+  return (uint64_t)rows * (uint64_t)plane_count * (uint64_t)lp_row_bytes(width_px);
 }
 
 lp_status_t lp_pack_row(const uint8_t *bits, size_t count, uint8_t *out, size_t cap, size_t *out_len)
@@ -374,7 +376,6 @@ lp_status_t lp_page_decode(const uint8_t *payload, size_t len, lp_page_t *out)
 
 lp_status_t lp_swath_encode(const lp_swath_t *swath, uint8_t *out, size_t cap, size_t *out_len)
 {
-  uint16_t row_bytes;
   size_t need;
 
   if (swath == NULL || out == NULL || out_len == NULL) {
@@ -383,7 +384,6 @@ lp_status_t lp_swath_encode(const lp_swath_t *swath, uint8_t *out, size_t cap, s
   if (swath->data == NULL && swath->data_len > 0u) {
     return LP_ERR_RANGE;
   }
-  row_bytes = (swath->row_bytes != 0u) ? swath->row_bytes : (uint16_t)lp_row_bytes(swath->width_px);
   need = LP_SWATH_HEADER_SIZE + (size_t)swath->data_len;
   if (cap < need) {
     return LP_ERR_BUFFER;
@@ -394,7 +394,10 @@ lp_status_t lp_swath_encode(const lp_swath_t *swath, uint8_t *out, size_t cap, s
   put_u16(out + 12, swath->rows);
   put_u16(out + 14, swath->width_px);
   put_u16(out + 16, swath->plane_count);
-  put_u16(out + 18, row_bytes);
+  /* the row bytes are what the caller passed: the reference computes them
+     from the width only when the caller does not pass them, and a caller
+     that passes 0 passes 0 */
+  put_u16(out + 18, swath->row_bytes);
   if (swath->data_len > 0u) {
     memcpy(out + LP_SWATH_HEADER_SIZE, swath->data, swath->data_len);
   }

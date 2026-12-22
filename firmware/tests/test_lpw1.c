@@ -279,15 +279,45 @@ static void test_swath_layout(void)
 
   /* a raster that does not match the header is refused */
   CHECK_STATUS(lp_swath_decode(body, len - 1, &back), LP_ERR_PAYLOAD);
+}
 
-  /* row_bytes follows from width_px when it is not given */
-  swath.row_bytes = 0;
-  swath.width_px = 9;
+static void test_swath_keeps_the_row_bytes_of_the_caller(void)
+{
+  lp_swath_t swath;
+  uint8_t body[64];
+  size_t len = 0;
+
+  /* the reference computes the row bytes from the width only when the caller
+     does not pass them, and a caller that passes 0 passes 0 */
+  memset(&swath, 0, sizeof swath);
+  swath.job_id = 1;
+  swath.page_no = 1;
+  swath.row = 0;
   swath.rows = 1;
+  swath.width_px = 9;
   swath.plane_count = 1;
+  swath.row_bytes = 0;
   swath.data_len = 2;
+  swath.data = (const uint8_t *)"\x00\x00";
+
+  CHECK_STATUS(lp_swath_encode(&swath, body, sizeof body, &len), LP_OK);
+  CHECK_INT(read_u16(body + 18), 0);
+
+  /* the value the caller would pass for that width */
+  CHECK_INT(lp_row_bytes(9), 2);
+  swath.row_bytes = lp_row_bytes(9);
   CHECK_STATUS(lp_swath_encode(&swath, body, sizeof body, &len), LP_OK);
   CHECK_INT(read_u16(body + 18), 2);
+}
+
+static void test_byte_counts_are_made_in_64_bits(void)
+{
+  /* the reference: swath_data_bytes(65535, 65535, 65535) is
+     35183298355200, the 32 bit product of the same numbers is 3221233664 */
+  CHECK_INT(lp_swath_data_bytes(65535, 65535, 65535), 35183298355200LL);
+  CHECK_INT(lp_row_bytes(65535), 8192);
+  /* a width that does not fit in a row must not wrap */
+  CHECK_INT(lp_row_bytes(0xFFFFFFFFu), 536870912u);
 }
 
 static void test_job_frames(void)
@@ -979,6 +1009,8 @@ int main(void)
   test_known_types_and_directions();
   test_page_layout();
   test_swath_layout();
+  test_swath_keeps_the_row_bytes_of_the_caller();
+  test_byte_counts_are_made_in_64_bits();
   test_job_frames();
   test_state_layout();
   test_progress_layout();

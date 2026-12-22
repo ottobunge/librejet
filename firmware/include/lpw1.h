@@ -236,10 +236,12 @@ int lp_type_is_known(uint8_t type);
 /* May a frame of this type travel in this direction? */
 int lp_type_allowed(uint8_t type, lp_direction_t dir);
 
-/* Bytes one row of one plane occupies. */
+/* Bytes one row of one plane occupies.  The count is made in 64 bits, so a
+ * width that does not fit in a row does not wrap. */
 uint32_t lp_row_bytes(uint32_t width_px);
-/* Bytes the raster of a swath occupies. */
-uint32_t lp_swath_data_bytes(uint32_t rows, uint32_t plane_count, uint32_t width_px);
+/* Bytes the raster of a swath occupies: rows, planes and row bytes, made in
+ * 64 bits. */
+uint64_t lp_swath_data_bytes(uint32_t rows, uint32_t plane_count, uint32_t width_px);
 
 /* Pack 0/1 values MSB first (bit 7 of byte 0 is pixel 0); padding bits are 0. */
 lp_status_t lp_pack_row(const uint8_t *bits, size_t count, uint8_t *out, size_t cap, size_t *out_len);
