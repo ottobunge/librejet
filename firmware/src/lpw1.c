@@ -879,14 +879,15 @@ static void stream_process(lp_stream_t *stream)
 
     magic_at = find_magic(stream->buf + stream->pos, avail);
     if (magic_at == avail) {
-      /* no magic: the last three bytes may start one, so keep them */
+      /* no magic in the rest: the last three bytes are kept, since a magic
+         may begin in them, and nothing is reported */
       size_t keep = avail > 3u ? 3u : avail;
-      stream_report(stream, LP_ERR_MAGIC, (stream->offset + stream->pos));
       stream->pos += avail - keep;
       break;
     }
     if (magic_at > 0u) {
-      stream_report(stream, LP_ERR_MAGIC, (stream->offset + stream->pos));
+      /* the bytes before the magic are dropped and reported once */
+      stream_report(stream, LP_ERR_MAGIC, stream->offset + (uint64_t)stream->pos);
       stream->pos += magic_at;
       continue;
     }
@@ -895,8 +896,24 @@ static void stream_process(lp_stream_t *stream)
     type = body[5];
     length = get_u32(body + 8);
 
+    if (body[4] != LP_VERSION) {
+      /* the version comes before the length and the checksum */
+      stream_report(stream, LP_ERR_VERSION, stream->offset + (uint64_t)stream->pos);
+      frame_len = LP_FRAME_OVERHEAD + (size_t)length;
+      if (length <= LP_MAX_PAYLOAD && frame_len <= avail &&
+          get_u32(body + LP_HEADER_SIZE + length) == lp_crc32(body, LP_HEADER_SIZE + (size_t)length)) {
+        /* the header is intact and the checksum is good, so the length can be
+           trusted and the whole frame is skipped */
+        stream->pos += frame_len;
+      } else {
+        /* the length cannot be trusted: one byte is dropped and the next
+           magic is searched from there */
+        stream->pos += 1u;
+      }
+      continue;
+    }
     if (length > LP_MAX_PAYLOAD) {
-      stream_report(stream, LP_ERR_OVERSIZE, (stream->offset + stream->pos));
+      stream_report(stream, LP_ERR_OVERSIZE, stream->offset + (uint64_t)stream->pos);
       stream->pos += LP_HEADER_SIZE; /* skip the header and look for the next frame */
       continue;
     }
@@ -912,13 +929,8 @@ static void stream_process(lp_stream_t *stream)
     }
 
     if (get_u32(body + LP_HEADER_SIZE + length) != lp_crc32(body, LP_HEADER_SIZE + (size_t)length)) {
-      stream_report(stream, LP_ERR_CRC, (stream->offset + stream->pos));
+      stream_report(stream, LP_ERR_CRC, stream->offset + (uint64_t)stream->pos);
       stream->pos += 1u; /* skip one byte and look for the next magic */
-      continue;
-    }
-    if (body[4] != LP_VERSION) {
-      stream_report(stream, LP_ERR_VERSION, (stream->offset + stream->pos));
-      stream->pos += frame_len;
       continue;
     }
     if (!lp_type_is_known(type)) {

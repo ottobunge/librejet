@@ -663,7 +663,8 @@ static void test_stream_reports_oversize_and_bad_magic(void)
     CHECK_INT(seen.errors[0], LP_ERR_OVERSIZE);
   }
 
-  /* bytes that are not a frame at all */
+  /* bytes that are not a frame at all: nothing is reported while no magic
+     turns up, and the bytes are kept */
   memset(raw, 0x5a, sizeof raw);
   memset(&seen, 0, sizeof seen);
   lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
@@ -672,8 +673,7 @@ static void test_stream_reports_oversize_and_bad_magic(void)
   parser.user = &seen;
   CHECK_STATUS(lp_stream_feed(&parser, raw, 32, NULL), LP_OK);
   CHECK_INT(seen.count, 0);
-  CHECK(seen.error_count > 0);
-  CHECK_INT(seen.errors[0], LP_ERR_MAGIC);
+  CHECK_INT(seen.error_count, 0);
 }
 
 static void test_stream_refuses_the_wrong_direction(void)
@@ -696,6 +696,159 @@ static void test_stream_refuses_the_wrong_direction(void)
   CHECK_INT(seen.error_count, 1);
   if (seen.error_count == 1) {
     CHECK_INT(seen.errors[0], LP_ERR_DIRECTION);
+  }
+}
+
+static void write_u32(uint8_t *p, uint32_t value)
+{
+  p[0] = (uint8_t)(value & 0xFFu);
+  p[1] = (uint8_t)((value >> 8) & 0xFFu);
+  p[2] = (uint8_t)((value >> 16) & 0xFFu);
+  p[3] = (uint8_t)((value >> 24) & 0xFFu);
+}
+
+/* A frame with a version of its own, so that the reader can be shown a frame
+ * of another version.  The checksum is good unless `damage` says otherwise. */
+static size_t make_versioned_frame(uint8_t *out, size_t cap, uint8_t version,
+                                   uint8_t type, const uint8_t *payload, uint32_t payload_len,
+                                   int damage)
+{
+  size_t len = LP_FRAME_OVERHEAD + payload_len;
+
+  if (cap < len) {
+    return 0;
+  }
+  memcpy(out, "LPW1", 4);
+  out[4] = version;
+  out[5] = type;
+  out[6] = 0;
+  out[7] = 0;
+  write_u32(out + 8, payload_len);
+  if (payload_len > 0u) {
+    memcpy(out + LP_HEADER_SIZE, payload, payload_len);
+  }
+  write_u32(out + LP_HEADER_SIZE + payload_len, lp_crc32(out, LP_HEADER_SIZE + payload_len));
+  if (damage) {
+    out[LP_HEADER_SIZE] ^= 0x40; /* the payload no longer matches the checksum */
+  }
+  return len;
+}
+
+static void test_stream_reports_nothing_without_a_magic(void)
+{
+  uint8_t garbage[18];
+  uint8_t raw[64];
+  size_t len = 0;
+  uint8_t stream_buf[256];
+  collector_t seen;
+  lp_stream_t parser;
+
+  memset(garbage, 0x5a, sizeof garbage);
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_START, 0, (const uint8_t *)"\x07\x00\x00\x00", 4,
+                               raw, sizeof raw, &len), LP_OK);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+
+  /* no magic in the rest: nothing is reported, the last three bytes are kept */
+  CHECK_STATUS(lp_stream_feed(&parser, garbage, sizeof garbage, NULL), LP_OK);
+  CHECK_INT(seen.error_count, 0);
+  CHECK_INT(seen.count, 0);
+  CHECK_INT(lp_stream_buffered(&parser), 3);
+
+  /* the magic that comes after them is reported once, with the bytes that
+     were skipped before it */
+  CHECK_STATUS(lp_stream_feed(&parser, raw, len, NULL), LP_OK);
+  CHECK_INT(seen.error_count, 1);
+  if (seen.error_count == 1) {
+    CHECK_INT(seen.errors[0], LP_ERR_MAGIC);
+    CHECK_INT(seen.error_offsets[0], sizeof garbage - 3u);
+  }
+  CHECK_INT(seen.count, 1);
+  if (seen.count == 1) {
+    CHECK_INT(seen.types[0], LP_T_JOB_START);
+    CHECK_INT(seen.offsets[0], sizeof garbage);
+  }
+}
+
+static void test_stream_reports_a_wrong_version_before_the_checksum(void)
+{
+  uint8_t versioned[64];
+  uint8_t next[64];
+  uint8_t stream_buf[256];
+  size_t len_versioned;
+  size_t len_next = 0;
+  collector_t seen;
+  lp_stream_t parser;
+  const uint8_t payload[4] = { 0x07, 0x00, 0x00, 0x00 };
+
+  /* a frame of version 2 with a good checksum, then a frame of version 1 */
+  len_versioned = make_versioned_frame(versioned, sizeof versioned, 2, LP_T_JOB_START,
+                                        payload, sizeof payload, 0);
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_END, 0, payload, sizeof payload, next, sizeof next,
+                               &len_next), LP_OK);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, versioned, len_versioned, NULL), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, next, len_next, NULL), LP_OK);
+
+  /* one report for the refused frame, and the version error comes first */
+  CHECK_INT(seen.error_count, 1);
+  if (seen.error_count == 1) {
+    CHECK_INT(seen.errors[0], LP_ERR_VERSION);
+  }
+  /* the whole frame was skipped, so the frame that follows is at its place */
+  CHECK_INT(seen.count, 1);
+  if (seen.count == 1) {
+    CHECK_INT(seen.types[0], LP_T_JOB_END);
+    CHECK_INT(seen.offsets[0], len_versioned);
+  }
+}
+
+static void test_stream_drops_one_byte_after_a_wrong_version(void)
+{
+  uint8_t versioned[64];
+  uint8_t next[64];
+  uint8_t stream_buf[256];
+  size_t len_versioned;
+  size_t len_next = 0;
+  collector_t seen;
+  lp_stream_t parser;
+  const uint8_t payload[4] = { 0x07, 0x00, 0x00, 0x00 };
+  const uint8_t magic_in_payload[8] = { 'L', 'P', 'W', '1', 0x01, 0x01, 0x00, 0x00 };
+
+  /* a frame of version 2 whose checksum does not match: the length cannot be
+     trusted, so one byte is dropped and the next magic is searched */
+  len_versioned = make_versioned_frame(versioned, sizeof versioned, 2, LP_T_JOB_START,
+                                        magic_in_payload, sizeof magic_in_payload, 1);
+  CHECK_STATUS(lp_frame_encode(LP_T_JOB_END, 0, payload, sizeof payload, next, sizeof next,
+                               &len_next), LP_OK);
+
+  memset(&seen, 0, sizeof seen);
+  lp_stream_init(&parser, stream_buf, sizeof stream_buf, LP_DIR_ANY);
+  parser.on_frame = collect_frame;
+  parser.on_error = collect_error;
+  parser.user = &seen;
+  CHECK_STATUS(lp_stream_feed(&parser, versioned, len_versioned, NULL), LP_OK);
+  CHECK_STATUS(lp_stream_feed(&parser, next, len_next, NULL), LP_OK);
+
+  /* the version is reported, and the magic inside the payload is looked at,
+     so the frame it starts is refused as well */
+  CHECK(seen.error_count >= 1);
+  if (seen.error_count >= 1) {
+    CHECK_INT(seen.errors[0], LP_ERR_VERSION);
+  }
+  /* the frame that follows is still found */
+  CHECK(seen.count >= 1);
+  if (seen.count >= 1) {
+    CHECK_INT(seen.types[seen.count - 1u], LP_T_JOB_END);
   }
 }
 
@@ -780,9 +933,10 @@ static void test_stream_counts_the_places_in_the_stream(void)
     CHECK_INT(seen.types[0], LP_T_JOB_START);
     CHECK_INT(seen.offsets[0], sizeof garbage);
   }
+  /* the damage is in the garbage, where the bytes were skipped */
   CHECK(seen.error_count > 0);
   if (seen.error_count > 0) {
-    CHECK_INT(seen.error_offsets[0], 0);
+    CHECK(seen.error_offsets[0] < sizeof garbage);
   }
 }
 
@@ -840,6 +994,9 @@ int main(void)
   test_stream_skips_a_damaged_frame();
   test_stream_reports_oversize_and_bad_magic();
   test_stream_refuses_the_wrong_direction();
+  test_stream_reports_nothing_without_a_magic();
+  test_stream_reports_a_wrong_version_before_the_checksum();
+  test_stream_drops_one_byte_after_a_wrong_version();
   test_stream_never_loses_bytes();
   test_stream_counts_the_places_in_the_stream();
   test_stream_says_when_the_buffer_is_too_small();
